@@ -29,6 +29,21 @@ object SettingsDocLinks {
     /** VNDB 官方 API 文档（HTTP API / Kana）。 */
     const val VNDB = "https://api.vndb.org/kana"
 
+    /** Bangumi 生成个人 Access Token 的页面（先登录，再跳到生成页）。 */
+    const val BANGUMI_TOKEN = "https://next.bgm.tv/demo/login?backTo=%2Fdemo%2Faccess-token"
+
+    /** MyAnimeList 创建应用、拿 Client ID 的页面。 */
+    const val MAL_CLIENT_ID = "https://myanimelist.net/apiconfig"
+
+    /** VNDB 生成 API Token 的页面（API 文档里写明的地址，会跳到自己的「Applications」页）。 */
+    const val VNDB_TOKEN = "https://vndb.org/u/tokens"
+
+    /** 各 AI 服务商创建 API Key 的页面。 */
+    const val OPENAI_KEYS = "https://platform.openai.com/api-keys"
+    const val GEMINI_KEYS = "https://aistudio.google.com/apikey"
+    const val DEEPSEEK_KEYS = "https://platform.deepseek.com/api_keys"
+    const val OPENROUTER_KEYS = "https://openrouter.ai/settings/keys"
+
     /** 按 [SourceId] 取文档链接。 */
     fun forSource(source: SourceId): String = when (source) {
         SourceId.BANGUMI -> BANGUMI

@@ -589,6 +589,9 @@ class SettingsViewModel @Inject constructor(
             selectedProvider = ai.selectedProvider,
             fields = fields,
             docUrl = ai.selectedProvider.docUrl,
+            keyLink = ai.selectedProvider.keyUrl?.let { url ->
+                KeyLink(url = url, label = "去 ${ai.selectedProvider.displayName} 创建 API Key")
+            },
             budgetReminder = "AI 调用会消耗你所配置服务的额度并可能产生费用，请自行关注用量与预算。",
             test = ai.test,
             // 任一字段有草稿即可保存；合并保存不会清空未编辑的凭据。
@@ -696,6 +699,8 @@ private data class SourceDescriptor(
     val showUsername: Boolean = false,
     /** 该源是否支持无凭据公共搜索；用于生成未配置状态的说明。 */
     val publicSearchAvailable: Boolean = false,
+    /** 去获取凭据的页面。 */
+    val keyLink: KeyLink? = null,
 ) {
     fun toCardState(edit: SourceEditState, status: CredentialStatus?, settings: SettingsState): SourceCardState {
         val configured = status?.configured == true
@@ -733,6 +738,7 @@ private data class SourceDescriptor(
             username = null,
             test = edit.test,
             hasDraft = fields.any { it.value.isNotBlank() },
+            keyLink = keyLink,
         )
     }
 
@@ -794,11 +800,17 @@ private object SourceDescriptors {
                 "若当前构建已配置 Bangumi OAuth 应用，可使用下方的一键登录；否则请使用个人 Access Token。" +
                     "OAuth 应用凭据仅在构建阶段注入，不在应用设置中填写。",
                 "一键登录可通过构建配置的受限 OAuth 服务打开授权入口；登录和授权内容仍由 Bangumi 提供。",
-                "想要长期有效的登录：可在 next.bgm.tv/demo/access-token 生成较长有效期的个人令牌，" +
+                "想要长期有效的登录：可以用下方按钮去 Bangumi 生成有效期较长的个人令牌，" +
                     "粘贴到上方 Access Token 即可（OAuth 登录的 token 约 7 天，靠每次打开应用自动续期）。",
             ),
             showUsername = true,
             publicSearchAvailable = true,
+            keyLink = KeyLink(
+                url = SettingsDocLinks.BANGUMI_TOKEN,
+                label = "去 Bangumi 生成 Access Token",
+                note = "这个页面在 next.bgm.tv，国内常见网络通常打不开，需要能访问它的网络环境。" +
+                    "先登录，登录后会跳到生成页面，生成后复制粘贴到上方。",
+            ),
         ),
         // AniList：Token 或登录说明，以及列表读取开关。
         SourceDescriptor(
@@ -880,8 +892,9 @@ private object SourceDescriptors {
             infoNotes = listOf(
                 "使用 OAuth2 PKCE 授权流程。",
                 "请自行在 MAL 创建应用并填入 Client ID，不内置任何开发者私有信息。",
-                "获取方式：登录 MyAnimeList → 账号设置 → API → Create ID，复制 Client ID。详见下方「查看官方文档」。",
+                "获取方式：登录 MyAnimeList → 账号设置 → API → Create ID，复制 Client ID。",
             ),
+            keyLink = KeyLink(url = SettingsDocLinks.MAL_CLIENT_ID, label = "去 MyAnimeList 创建 Client ID"),
         ),
         // VNDB：Token、成人内容显示开关与分级过滤。
         SourceDescriptor(
@@ -919,6 +932,11 @@ private object SourceDescriptors {
                 ),
             ),
             infoNotes = listOf("默认按内容分级过滤；开启「显示成人内容」需自行确认所在地区合规。"),
+            keyLink = KeyLink(
+                url = SettingsDocLinks.VNDB_TOKEN,
+                label = "去 VNDB 生成 Token",
+                note = "要先登录 VNDB；生成时只勾选「读取列表」类权限即可。",
+            ),
             publicSearchAvailable = true,
         ),
     )

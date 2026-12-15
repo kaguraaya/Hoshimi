@@ -327,6 +327,7 @@ internal fun SourceSettingsCard(card: SourceCardState, actions: SettingsActions,
         ConnectionTestResultRow(test = card.test, onOpenDoc = actions.onOpenDoc)
         FlatDivider()
         SourceSettingsActions(card = card, actions = actions)
+        card.keyLink?.let { KeyLinkButton(link = it, onOpen = actions.onOpenDoc) }
         DocLinkButton(url = card.docUrl, onOpenDoc = actions.onOpenDoc)
     }
 }
@@ -523,6 +524,7 @@ internal fun AiProviderSettingsCard(
             TextButton(onClick = actions.onAiClear) { Text("清除") }
         }
 
+        card.keyLink?.let { KeyLinkButton(link = it, onOpen = actions.onOpenDoc) }
         DocLinkButton(url = card.docUrl, onOpenDoc = actions.onOpenDoc)
     }
 }
