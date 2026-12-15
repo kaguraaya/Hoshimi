@@ -6,7 +6,7 @@ import androidx.room.migration.Migration
  * ().
  *
  * ## Policy
- * ACG Compass is local-first and an app upgrade must **never** drop user data. Therefore:
+ * Hoshimi is local-first and an app upgrade must **never** drop user data. Therefore:
  * - `fallbackToDestructiveMigration` is **intentionally never** used on the Room builder.
  * - Every schema version bump ships a hand-written [Migration] object registered in [ALL].
  * - Room's exported schema json (`$projectDir/schemas`, see `build.gradle.kts`) is committed and

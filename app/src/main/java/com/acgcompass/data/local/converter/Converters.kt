@@ -6,7 +6,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * Room [TypeConverter]s for ACG Compass entities.
+ * Room [TypeConverter]s for Hoshimi entities.
  *
  * Handles the only non-primitive persistence needs in the ER model:
  * `List<String>` <-> `String` for serialized collections such as

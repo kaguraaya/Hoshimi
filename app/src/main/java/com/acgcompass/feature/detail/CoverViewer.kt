@@ -55,7 +55,7 @@ import kotlinx.coroutines.withContext
 /**
  * 详情页封面大图查看器。全屏展示封面，支持双指缩放查看，并提供「保存到相册」按钮。
  *
- * 下载经 Coil [ImageLoader] 复用缓存取回位图，再通过 [MediaStore] 写入系统相册（Pictures/ACGCompass），
+ * 下载经 Coil [ImageLoader] 复用缓存取回位图，再通过 [MediaStore] 写入系统相册（Pictures/Hoshimi；之前保存的图片在原来的文件夹里，不移动），
  * 兼容 Android 10+ 分区存储（不需要 WRITE_EXTERNAL_STORAGE 权限）。失败时回调提示，不崩溃。
  */
 @Composable
@@ -257,7 +257,7 @@ private suspend fun saveCoverToGallery(context: Context, url: String, title: Str
             val bitmap = (result.drawable as? BitmapDrawable)?.bitmap ?: return@withContext false
 
             val safeName = title.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(40).ifBlank { "cover" }
-            val fileName = "ACGCompass_${safeName}_${System.currentTimeMillis()}.jpg"
+            val fileName = "Hoshimi_${safeName}_${System.currentTimeMillis()}.jpg"
 
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
@@ -265,7 +265,7 @@ private suspend fun saveCoverToGallery(context: Context, url: String, title: Str
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(
                         MediaStore.Images.Media.RELATIVE_PATH,
-                        Environment.DIRECTORY_PICTURES + "/ACGCompass",
+                        Environment.DIRECTORY_PICTURES + "/Hoshimi",
                     )
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
