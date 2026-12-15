@@ -1,108 +1,117 @@
 package com.acgcompass.feature.onboarding
 
 import androidx.annotation.VisibleForTesting
+import com.acgcompass.feature.settings.AiProviderOption
 
 /**
  * 首次启动引导（Onboarding）的 UI 契约。
  *
- * 引导只承载**纯静态、可安全展示**的说明文案——绝不涉及任何凭据 / key。
- * 三条核心说明：
- * 1. 应用不提供在线播放 / 下载 / 盗版资源（合规边界）。
- * 2. 数据默认本地保存（隐私优先）。
- * 3. 可稍后在「我的 → 设置」按需配置各数据源 API key。
+ * 引导只承载**纯静态、可安全展示**的说明文案和用户在引导里做的选择；凭据只在完成时交给加密存储，绝不写进这里的常量。
  */
+
+/** 欢迎页每一条说明前面的图标。 */
+enum class OnboardingIcon { TASTE, DEVICE, SOURCES, AI, NO_STREAMING }
 
 /**
  * 单条引导说明项。
  *
  * @property title 说明标题（用户可读）。
  * @property description 说明正文。
+ * @property icon 前面的图标。
  */
 data class OnboardingHighlight(
     val title: String,
     val description: String,
+    val icon: OnboardingIcon,
 )
 
-/**
- * 引导页静态 UI 状态：标题、副标题、说明项列表与主操作按钮文案。
- *
- * 内容固定且无网络 / 凭据依赖，因此以常量形式提供，无需 [androidx.lifecycle.ViewModel] 计算。
- */
+/** 引导页静态文案：标题、副标题、欢迎页说明项与完成按钮文案。 */
 data class OnboardingUiState(
     val title: String,
     val subtitle: String,
     val highlights: List<OnboardingHighlight>,
     val confirmLabel: String,
-    /** Default network choice for public Bangumi requests. */
-    val communityProxyEnabledByDefault: Boolean,
-    /** 个人 Token 经社区反代中转的同意勾选文案（默认不勾选也能用，仅公共搜索经反代，不发 Token）。 */
-    val consentPrompt: String,
 ) {
     companion object {
-        /** 默认引导文案，介绍反代、多来源和可选 AI 功能。 */
+        /** 默认引导文案：产品定位、数据存放、资料来源与社区 API、AI 可选、不提供播放下载。 */
         val DEFAULT: OnboardingUiState = OnboardingUiState(
-            title = "欢迎使用 ACG Compass",
-            subtitle = "你的补番补游决策助手 · 本地优先 · 隐私安全",
+            title = "欢迎使用 Hoshimi",
+            subtitle = "个人动画口味推荐与 ACG 作品资料助手 · 数据存在本机",
             highlights = listOf(
                 OnboardingHighlight(
-                    title = "不提供播放与下载",
-                    description = "本应用仅做信息聚合与决策辅助，不提供在线播放、下载或任何盗版资源。",
+                    title = "按你的口味推荐动画",
+                    description = "评几部看过的动画，就能生成口味画像、预计评分和口味匹配度（只针对动画），不需要 AI。",
+                    icon = OnboardingIcon.TASTE,
                 ),
                 OnboardingHighlight(
-                    title = "数据默认本地保存",
-                    description = "你的收藏、评分与画像默认仅保存在本机，不上传云端。",
+                    title = "数据存在这台设备上",
+                    description = "收藏、评分和口味画像只存在本机，不上传云端。可以在「我的 → 备份与导出」里导出备份。",
+                    icon = OnboardingIcon.DEVICE,
                 ),
                 OnboardingHighlight(
-                    title = "Bangumi 默认走社区反代",
-                    description = "默认使用社区反代地址访问 Bangumi —— 官方地址在部分网络需特殊环境，反代通常可直连；" +
-                        "建议保留反代。可随时在「设置 → 数据源」切回官方或更换地址。",
+                    title = "资料来自 Bangumi 等平台",
+                    description = "作品资料主要来自 Bangumi；国内网络连不上官方地址，所以默认经社区 API（第三方反代）获取。" +
+                        "AniList、Tenrai（MAL 评分）、VNDB 不用填 Key 就能补充评分。",
+                    icon = OnboardingIcon.SOURCES,
                 ),
                 OnboardingHighlight(
-                    title = "多源评分开箱即用",
-                    description = "已默认启用 Bangumi / Jikan(MAL 公开数据) / VNDB 等无需 API Key 的数据源，" +
-                        "打开即可看多平台评分对照；AniList、MAL 官方等可按需在设置开启。",
+                    title = "AI 是可选的增强",
+                    description = "填上你自己的 AI 服务 API Key，可以细分社区标签（画像会更准）、生成无剧透评价；不填也能用。",
+                    icon = OnboardingIcon.AI,
                 ),
                 OnboardingHighlight(
-                    title = "AI 增强为可选项",
-                    description = "口味匹配、无剧透雷达等 AI 功能可选：推荐使用 DeepSeek 或其他国内 OpenAI 兼容服务，" +
-                        "在「设置 → AI」填入 API Key 即可（凭据仅加密保存在本机，未配置时自动回退本地规则）。",
+                    title = "不提供播放和下载",
+                    description = "Hoshimi 只整理作品资料、帮你挑作品，不提供在线播放、下载或任何盗版资源。",
+                    icon = OnboardingIcon.NO_STREAMING,
                 ),
             ),
             confirmLabel = "开始使用",
-            communityProxyEnabledByDefault = true,
-            consentPrompt = "我已知晓并同意：使用个人同步（登录 Bangumi）时，我的个人 Token 将经上述社区反代地址中转。" +
-                "不勾选也可使用官方地址，但个人 Token 不会发送到非官方服务。",
         )
     }
 }
 
 /**
- * 首启引导中可选快速配置的用户输入草稿；完成时一次性
- * 交由 [OnboardingViewModel] 加密保存（Bangumi 个人 Token + AI 增强）。全部可留空跳过，稍后仍可在
- * 「设置」补填。敏感值仅经 `CredentialStore` 加密落盘，绝不写入 DataStore / 日志。
+ * 引导里的选择和填写，完成时一次性保存。Token 和 API Key 只交给加密存储，绝不写进 DataStore 或日志。
  *
- * @property consentToProxyToken 是否同意个人 Token 经社区反代中转。
- * @property bangumiToken Bangumi 个人 Access Token（可选）。
- * @property aiApiKey AI 服务 API Key（可选；为空则不配置 AI）。
- * @property aiBaseUrl AI OpenAI 兼容端点（默认 DeepSeek，可编辑）。
- * @property aiModel AI 模型名（默认 deepseek-v4-flash，可编辑）。
+ * @property useCommunityProxy Bangumi 公开资料是否经社区 API 获取。
+ * @property oauthViaRelay 一键登录是否经登录中转服务。
+ * @property bangumiToken 手动填的 Bangumi Access Token（可留空）。
+ * @property aiProvider 选的 AI 服务商。
+ * @property aiApiKey AI 服务 API Key（可留空，留空就不配置 AI）。
+ * @property aiBaseUrl OpenAI 兼容端点（跟着服务商预设，可改）。
+ * @property aiModel 模型名（跟着服务商预设，可改）。
+ * @property anilistEnabled / tenraiEnabled / vndbEnabled 补充评分的平台。
  */
 data class OnboardingSetup(
     val useCommunityProxy: Boolean = true,
-    val consentToProxyToken: Boolean = false,
+    val oauthViaRelay: Boolean = true,
     val bangumiToken: String = "",
+    val aiProvider: AiProviderOption = AiProviderOption.DEEPSEEK,
     val aiApiKey: String = "",
     val aiBaseUrl: String = OnboardingDefaults.AI_BASE_URL,
     val aiModel: String = OnboardingDefaults.AI_MODEL,
-)
+    val anilistEnabled: Boolean = true,
+    val tenraiEnabled: Boolean = true,
+    val vndbEnabled: Boolean = true,
+) {
+    /** 换服务商时，地址和模型名跟着换成它的预设。 */
+    fun withProvider(provider: AiProviderOption): OnboardingSetup =
+        copy(aiProvider = provider, aiBaseUrl = provider.defaultBaseUrl, aiModel = provider.defaultModel)
+}
 
-/** 引导页快速配置的可编辑默认值。 */
+/** 引导页快速配置的可编辑默认值（DeepSeek 预设）。 */
 object OnboardingDefaults {
-    const val AI_BASE_URL: String = "https://api.deepseek.com/v1"
-    const val AI_MODEL: String = "deepseek-v4-flash"
+    val AI_BASE_URL: String = AiProviderOption.DEEPSEEK.defaultBaseUrl
+    val AI_MODEL: String = AiProviderOption.DEEPSEEK.defaultModel
+}
 
-    /** Bangumi Access Token 生成页（引导页文案引用，用户自行前往）。 */
-    const val BANGUMI_TOKEN_HELP_URL: String = "https://next.bgm.tv/demo/access-token"
+/** 引导的几页。 */
+enum class OnboardingPage(val title: String, val optional: Boolean = false) {
+    WELCOME("欢迎"),
+    NETWORK("网络"),
+    LOGIN("登录 Bangumi", optional = true),
+    AI("AI 增强", optional = true),
+    FINISH("完成"),
 }
 
 /**

@@ -59,6 +59,7 @@ class DiscoverViewModel @Inject constructor(
     private val publicCacheWorkRepository: PublicCacheWorkRepository,
     private val backlogRepository: BacklogRepository,
     private val settingsDataStore: com.acgcompass.data.datastore.SettingsDataStore,
+    private val firstRunTasks: com.acgcompass.data.onboarding.FirstRunTasksRepository,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -214,6 +215,18 @@ class DiscoverViewModel @Inject constructor(
     /** 当前发现页分区（搜索 / 本季榜单 / 评分差异 / 筛选）。 */
     val tab: StateFlow<DiscoverTab> = _tab.asStateFlow()
 
+    init {
+        // 别的页面请求切到某个分区（新手任务的「为你排行」）：切过去，然后清掉请求。
+        viewModelScope.launch {
+            DiscoverTabRequest.requested.collect { requested ->
+                if (requested != null) {
+                    onTabSelect(requested)
+                    DiscoverTabRequest.consume(requested)
+                }
+            }
+        }
+    }
+
     private val _filter = MutableStateFlow(DiscoverFilter())
 
     /** 当前高级筛选条件。 */
@@ -307,6 +320,14 @@ class DiscoverViewModel @Inject constructor(
     /** 切换发现页分区。 */
     fun onTabSelect(tab: DiscoverTab) {
         _tab.value = tab
+        // 看过「为你排行」：新手任务里「知道它在哪」这一步就算完成。
+        if (tab == DiscoverTab.TASTE) {
+            viewModelScope.launch {
+                runCatchingCancellable {
+                    firstRunTasks.markSeen(com.acgcompass.domain.onboarding.FirstRunStep.RECOMMEND)
+                }
+            }
+        }
         // 进入「本季榜单 / 评分差异 / 筛选」时按需加载一次公共发现池（无需 token）。
         // 筛选页也需要触发首次加载，避免空缓存时始终无结果。
         if ((tab == DiscoverTab.RANKING || tab == DiscoverTab.SCORE_DIFF || tab == DiscoverTab.FILTER) &&

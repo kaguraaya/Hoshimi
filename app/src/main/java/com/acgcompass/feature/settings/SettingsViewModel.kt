@@ -661,7 +661,7 @@ private val TIME_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
 
 /** Stable provider identifier persisted by the settings layer. */
-private fun AiProviderOption.toProviderStorageId(): String = when (this) {
+internal fun AiProviderOption.toProviderStorageId(): String = when (this) {
     AiProviderOption.OPENAI -> "OPENAI"
     AiProviderOption.GEMINI -> "GEMINI"
     AiProviderOption.DEEPSEEK -> "DEEPSEEK"

@@ -21,7 +21,7 @@ class OnboardingContractTest : StringSpec({
         shouldShowOnboarding(onboardingShown = true) shouldBe false
     }
 
-    "默认引导包含五条核心说明：不提供播放下载、本地保存、反代默认、多源开箱、AI 可选" {
+    "默认引导包含五条核心说明：口味推荐、本地保存、资料来源与社区 API、AI 可选、不提供播放下载" {
         val state = OnboardingUiState.DEFAULT
         state.highlights shouldHaveSize 5
 
@@ -39,5 +39,11 @@ class OnboardingContractTest : StringSpec({
 
     "DeepSeek 默认使用 v4 flash 模型" {
         OnboardingDefaults.AI_MODEL shouldBe "deepseek-v4-flash"
+    }
+
+    "换 AI 服务商时地址和模型名跟着换成它的预设" {
+        val setup = OnboardingSetup().withProvider(com.acgcompass.feature.settings.AiProviderOption.OPENROUTER)
+        setup.aiBaseUrl shouldBe com.acgcompass.feature.settings.AiProviderOption.OPENROUTER.defaultBaseUrl
+        setup.aiModel shouldBe com.acgcompass.feature.settings.AiProviderOption.OPENROUTER.defaultModel
     }
 })

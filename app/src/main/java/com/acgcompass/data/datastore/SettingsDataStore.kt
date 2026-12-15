@@ -353,6 +353,30 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[SettingsKeys.LOCAL_POOL_EXPAND_OFFSET] = offset }
     }
 
+    /** 首页新手任务卡的显示方式：`auto`（新用户自动显示）、`shown`（手动打开）、`hidden`（不再显示）。 */
+    val firstRunTasksMode: Flow<String> = dataStore.data.map { it[SettingsKeys.FIRST_RUN_TASKS_MODE] ?: "auto" }
+
+    suspend fun setFirstRunTasksMode(mode: String) {
+        dataStore.edit { it[SettingsKeys.FIRST_RUN_TASKS_MODE] = mode }
+    }
+
+    /** 首页新手任务卡是否折叠成一行。 */
+    val firstRunTasksCollapsed: Flow<Boolean> =
+        dataStore.data.map { it[SettingsKeys.FIRST_RUN_TASKS_COLLAPSED] ?: false }
+
+    suspend fun setFirstRunTasksCollapsed(collapsed: Boolean) {
+        dataStore.edit { it[SettingsKeys.FIRST_RUN_TASKS_COLLAPSED] = collapsed }
+    }
+
+    /** 新手任务里已经打开过的页面（口味画像、推荐、备份）。 */
+    val firstRunTasksSeen: Flow<Set<String>> = dataStore.data.map { it[SettingsKeys.FIRST_RUN_TASKS_SEEN].orEmpty() }
+
+    suspend fun markFirstRunTaskSeen(step: String) {
+        dataStore.edit { prefs ->
+            prefs[SettingsKeys.FIRST_RUN_TASKS_SEEN] = prefs[SettingsKeys.FIRST_RUN_TASKS_SEEN].orEmpty() + step
+        }
+    }
+
     /** 口味排行页的作品库说明卡是否已被用户关掉。 */
     val tasteRankHintDismissed: Flow<Boolean> =
         dataStore.data.map { it[SettingsKeys.TASTE_RANK_HINT_DISMISSED] ?: false }
