@@ -141,7 +141,13 @@ class CrossSourceLinker @Inject constructor(
                 async {
                     val bestOfSource = com.acgcompass.domain.matching.representativeOf(list)
                     val itemId = WorkIds.sourceItemId(bestOfSource.work.id, sid)
-                    rowWriter.persistSourceLink(workId, sid, itemId, bestOfSource.matchConfidence.toDouble())
+                    val linked = rowWriter.persistSourceLink(
+                        workId,
+                        sid,
+                        itemId,
+                        bestOfSource.matchConfidence.toDouble(),
+                    )
+                    if (!linked) return@async
                     if (sid == SourceId.BANGUMI) {
                         val subjectId = bestOfSource.work.id.toIntOrNull()
                         val bundle = subjectId?.let { bangumi.getSubjectBundle(it, priority) }

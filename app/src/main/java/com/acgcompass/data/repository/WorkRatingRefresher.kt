@@ -111,7 +111,8 @@ class WorkRatingRefresher @Inject constructor(
             if (settingsDataStore.jikanEnabled.first()) add(SourceId.TENRAI)
         }
         val ratings = ratingDao.getByWork(workId).associateBy { it.sourceId }
-        val links = sourceLinkDao.getByWork(workId).associateBy { it.sourceId }
+        // getByWork 已把手动纠正和最新的链接排在前面，每个来源取第一条。
+        val links = sourceLinkDao.getByWork(workId).distinctBy { it.sourceId }.associateBy { it.sourceId }
         return enabled.mapNotNull { source ->
             val row = ratings[source.name]
             if (row != null && !row.missing) return@mapNotNull null

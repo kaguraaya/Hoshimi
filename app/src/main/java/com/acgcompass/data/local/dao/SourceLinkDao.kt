@@ -25,10 +25,15 @@ interface SourceLinkDao {
     @Query("SELECT * FROM source_links")
     suspend fun getAll(): List<SourceLinkEntity>
 
-    @Query("SELECT * FROM source_links WHERE workId = :workId")
+    /** 用户手动纠正的链接排在前面，其次是最近写入的；按来源取第一条即是该来源的有效链接。 */
+    @Query("SELECT * FROM source_links WHERE workId = :workId ORDER BY userOverridden DESC, linkedAt DESC")
     suspend fun getByWork(workId: String): List<SourceLinkEntity>
 
-    @Query("SELECT * FROM source_links WHERE sourceId = :sourceId AND sourceItemId = :sourceItemId LIMIT 1")
+    /** 同一来源条目若有多条链接，优先返回用户手动纠正的那条，其次是最近写入的。 */
+    @Query(
+        "SELECT * FROM source_links WHERE sourceId = :sourceId AND sourceItemId = :sourceItemId " +
+            "ORDER BY userOverridden DESC, linkedAt DESC LIMIT 1",
+    )
     suspend fun getBySourceItem(sourceId: String, sourceItemId: String): SourceLinkEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)

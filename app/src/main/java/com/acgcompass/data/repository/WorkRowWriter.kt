@@ -46,7 +46,7 @@ class WorkRowWriter @Inject constructor(
      * 把命中作品与其源链接写入 Room（upsert）。
      *
      * 源链接经 [resolveLink] 解析：若本地已存在且被用户手动纠正（`userOverridden=true`），
-     * 则保留用户选择、不被本次远程结果覆盖；作品的 `createdAt` 在重复 upsert 时保留。
+     * 则保留用户选择（条目和所属作品都不变）、不被本次远程结果和聚类覆盖；作品的 `createdAt` 在重复 upsert 时保留。
      */
     suspend fun persistMatches(matches: List<WorkMatch>) {
         if (matches.isEmpty()) return
@@ -87,10 +87,12 @@ class WorkRowWriter @Inject constructor(
                         )
                     }
                     ?: recomputed
+                // 用户手动纠正过的链接仍挂在用户选的作品下；聚类的代表作品只决定自动链接的归属。
+                val ownerId = existing?.takeIf { it.userOverridden }?.workId ?: repId
                 sourceLinkDao.upsert(
                     resolved.sourceRef.toEntity(
                         id = existing?.id ?: WorkRowIds.linkId(repId, match.sourceTag, itemId),
-                        workId = repId,
+                        workId = ownerId,
                         linkedAt = now,
                     ),
                 )
@@ -223,7 +225,17 @@ class WorkRowWriter @Inject constructor(
         )
     }
 
-    suspend fun persistSourceLink(workId: String, source: SourceId, sourceItemId: String, confidence: Double) {
+    /**
+     * 写一条自动匹配的源链接。该条目已被用户手动指定给别的作品时不写，返回 `false`，
+     * 调用方也不应再把这个条目的评分记到 [workId] 名下。
+     */
+    suspend fun persistSourceLink(
+        workId: String,
+        source: SourceId,
+        sourceItemId: String,
+        confidence: Double,
+    ): Boolean {
+        if (sourceLinkDao.isPinnedElsewhere(source.name, sourceItemId, workId)) return false
         sourceLinkDao.upsert(
             SourceRef(
                 sourceId = source,
@@ -236,6 +248,7 @@ class WorkRowWriter @Inject constructor(
                 linkedAt = System.currentTimeMillis(),
             ),
         )
+        return true
     }
 
     /** 写入一批带 Bangumi 评分的榜单 / 放送表条目的评分行（没有评分的条目跳过）。 */
@@ -263,6 +276,10 @@ internal object WorkRowIds {
     /** 稳定的评分行主键：`workId:sourceId`（每源单行，刷新即覆盖）。 */
     fun ratingId(workId: String, sourceId: SourceId): String = "$workId:${sourceId.name}"
 }
+
+/** 这个来源条目是否已被用户手动指定给 [workId] 以外的作品（自动匹配不能再把它挂到别处）。 */
+internal suspend fun SourceLinkDao.isPinnedElsewhere(sourceId: String, sourceItemId: String, workId: String): Boolean =
+    getBySourceItem(sourceId, sourceItemId)?.let { it.userOverridden && it.workId != workId } == true
 
 /** 从持久化来源名解析 [SourceId]；未知返回 `null`（不臆造）。 */
 internal fun sourceIdFromName(raw: String?): SourceId? = SourceId.entries.firstOrNull { it.name == raw }
