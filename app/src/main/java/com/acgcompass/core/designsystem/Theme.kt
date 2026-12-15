@@ -17,7 +17,7 @@ import androidx.core.view.WindowCompat
 import com.acgcompass.domain.model.ThemePreset
 
 /**
- * Root Material 3 theme for ACG Compass (现代 Android 原生视觉).
+ * Root Material 3 theme for Hoshimi (现代 Android 原生视觉).
  *
  * Behavior:
  * - Honors the system dark mode by default ([darkTheme] = [isSystemInDarkTheme]).

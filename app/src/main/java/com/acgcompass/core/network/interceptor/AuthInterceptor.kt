@@ -1,10 +1,12 @@
 package com.acgcompass.core.network.interceptor
 
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.core.network.NetworkConstants
 import com.acgcompass.core.network.NetworkCredential
 import com.acgcompass.core.network.NetworkCredentialProvider
 import com.acgcompass.core.network.NetworkSource
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
 
@@ -24,6 +26,7 @@ import okhttp3.Response
  */
 class AuthInterceptor(
     private val credentialProvider: NetworkCredentialProvider,
+    private val bangumiOfficialHost: String = BANGUMI_OFFICIAL_HOST,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -33,11 +36,20 @@ class AuthInterceptor(
         val secret: NetworkCredential? = readSecret(auth.sourceId)
         val authenticated = auth.authenticate(request, secret)
         val response = chain.proceed(authenticated)
-        if (secret != null && !authenticated.header("Authorization").isNullOrBlank() &&
-            response.code in UNAUTHORIZED_STATUS_CODES
-        ) {
+        // 看实际发出的请求：后面的拦截器可能按设置拿掉了 Token（第三方反代、用户没同意），
+        // 那时的 401 说明不了登录过期，不能据此清掉凭据。
+        val tokenSent = secret != null && !response.request.header("Authorization").isNullOrBlank()
+        if (tokenSent && response.code == HTTP_UNAUTHORIZED) {
+            val host = response.request.url.host
             runCatchingCancellable {
-                runBlocking { credentialProvider.onUnauthorized(auth.sourceId) }
+                runBlocking {
+                    // Bangumi 的第三方反代可能不转发登录凭据（回「need Login」），只有官方地址的 401 才说明登录过期。
+                    if (auth.sourceId == NetworkSource.BANGUMI && host != bangumiOfficialHost) {
+                        credentialProvider.onTokenNotAccepted(auth.sourceId, host)
+                    } else {
+                        credentialProvider.onUnauthorized(auth.sourceId)
+                    }
+                }
             }
         }
         return response
@@ -48,8 +60,8 @@ class AuthInterceptor(
         runCatchingCancellable { runBlocking { credentialProvider.get(sourceId) } }.getOrNull()
 
     private companion object {
-        val UNAUTHORIZED_STATUS_CODES = setOf(HTTP_UNAUTHORIZED, HTTP_FORBIDDEN)
+        // 403 是「这个凭据没有权限做这件事」，不说明凭据失效，所以只看 401。
         const val HTTP_UNAUTHORIZED = 401
-        const val HTTP_FORBIDDEN = 403
+        val BANGUMI_OFFICIAL_HOST: String = NetworkConstants.BANGUMI_BASE_URL.toHttpUrl().host
     }
 }

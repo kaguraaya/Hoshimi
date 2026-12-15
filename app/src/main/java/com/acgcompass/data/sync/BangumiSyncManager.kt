@@ -8,6 +8,7 @@ import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SourceId as CredentialSourceId
 import com.acgcompass.data.datastore.SettingsDataStore
+import com.acgcompass.data.datastore.personalSyncBlocker
 import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.dao.WorkDao
 import com.acgcompass.data.local.entity.UserCollectionEntity
@@ -154,13 +155,7 @@ class BangumiSyncManager @Inject constructor(
         }
         // 个人同步会携带 Token；非官方 API 且未确认风险时拒绝，提示去设置确认。
         val settings = settingsDataStore.settings.first()
-        if (!settings.isBangumiOfficialApi && !settings.bangumiNonOfficialTokenConsent) {
-            return AppResult.Failure(
-                AppError.Unauthorized(
-                    cause = "当前为非官方 Bangumi API；个人同步需先在「设置 → Bangumi」确认 Token 隐私风险",
-                ),
-            )
-        }
+        settings.personalSyncBlocker()?.let { return AppResult.Failure(it) }
         val username = when (val me = retryTransient { bangumi.getMe() }) {
             is AppResult.Failure -> return AppResult.Failure(me.error)
             is AppResult.Success -> me.data.username.ifBlank { me.data.nickname }

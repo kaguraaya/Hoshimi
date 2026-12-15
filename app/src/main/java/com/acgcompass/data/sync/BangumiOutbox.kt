@@ -17,6 +17,7 @@ import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SourceId as CredentialSourceId
 import com.acgcompass.data.datastore.SettingsDataStore
+import com.acgcompass.data.datastore.canSendBangumiToken
 import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.entity.UserCollectionEntity
 import com.acgcompass.data.remote.bangumi.BangumiRemoteDataSource
@@ -147,7 +148,7 @@ class BangumiOutbox @Inject constructor(
     private suspend fun canPush(): Boolean {
         val configured = credentialStore.observeStatus().first()[CredentialSourceId.BANGUMI]?.configured == true
         val settings = settingsDataStore.settings.first()
-        return configured && (settings.isBangumiOfficialApi || settings.bangumiNonOfficialTokenConsent)
+        return configured && settings.canSendBangumiToken
     }
 
     private fun UserCollectionEntity.isPushable(): Boolean =

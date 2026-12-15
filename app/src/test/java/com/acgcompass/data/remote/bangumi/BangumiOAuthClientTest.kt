@@ -6,10 +6,12 @@ import io.kotest.matchers.shouldBe
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import retrofit2.Response
 
+private val ON = BangumiOAuthRelaySwitch.ALWAYS_ON
+
 class BangumiOAuthClientTest : StringSpec({
     "missing build credentials disable authorization without a network request" {
         val api = RecordingOAuthApi()
-        val client = BangumiOAuthClient(api, defaultClientId = "", defaultClientSecret = "", oauthProxyBaseUrl = "")
+        val client = BangumiOAuthClient(api, defaultClientId = "", defaultClientSecret = "", oauthProxyBaseUrl = "", ON)
 
         (client.buildAuthorizeUrl("state") is AppResult.Failure) shouldBe true
         (client.exchangeCode("code", "state") is AppResult.Failure) shouldBe true
@@ -17,7 +19,7 @@ class BangumiOAuthClientTest : StringSpec({
     }
 
     "authorization URL uses only the official host exact callback and caller state" {
-        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "client-secret", "")
+        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "client-secret", "", ON)
         val request = (client.buildAuthorizeUrl("csrf-state") as AppResult.Success).data
         val url = request.authorizeUrl.toHttpUrl()
 
@@ -35,6 +37,7 @@ class BangumiOAuthClientTest : StringSpec({
             "client-id",
             "client-secret",
             "https://oauth.example",
+            ON,
         )
 
         client.tokenEndpoint() shouldBe "https://oauth.example/oauth/access_token"
@@ -44,7 +47,7 @@ class BangumiOAuthClientTest : StringSpec({
     }
 
     "proxy configuration enables OAuth without embedding a client secret" {
-        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "", "https://oauth.example/oauth/")
+        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "", "https://oauth.example/oauth/", ON)
 
         client.isAvailable() shouldBe true
         client.tokenEndpoint() shouldBe "https://oauth.example/oauth/access_token"
@@ -56,6 +59,7 @@ class BangumiOAuthClientTest : StringSpec({
             "client-id",
             "client-secret",
             "http://oauth.example/private/",
+            ON,
         )
 
         client.tokenEndpoint() shouldBe
@@ -65,6 +69,19 @@ class BangumiOAuthClientTest : StringSpec({
                 .addPathSegment("access_token")
                 .build()
                 .toString()
+    }
+
+    "turning the relay off disables one-click login when the build has no secret" {
+        val off = object : BangumiOAuthRelaySwitch {
+            override fun enabled() = false
+            override suspend fun current() = false
+        }
+        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "", "https://oauth.example/oauth/", off)
+
+        client.relayConfigured shouldBe true
+        client.isAvailable() shouldBe false
+        client.canRefresh() shouldBe false
+        (client.buildAuthorizeUrl("state") is AppResult.Failure) shouldBe true
     }
 })
 

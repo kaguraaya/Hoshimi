@@ -44,15 +44,13 @@ import com.acgcompass.core.designsystem.PrismCard
 import com.acgcompass.data.credential.SourceId
 import com.acgcompass.data.datastore.SettingsState
 
-/** Bangumi OAuth 登录入口卡片（设置 → Bangumi）。构建凭据完整时才开放登录。 */
+/** Bangumi OAuth 登录入口卡片（设置 → Bangumi）：构建配置了登录中转服务时，可以选择是否经它登录。 */
 @Composable
-internal fun BangumiOAuthLoginCard(onLogin: () -> Unit) {
-    val hasBuildCredentials =
-        com.acgcompass.BuildConfig.BANGUMI_CLIENT_ID.isNotBlank() &&
-            (
-                com.acgcompass.BuildConfig.BANGUMI_CLIENT_SECRET.isNotBlank() ||
-                    com.acgcompass.BuildConfig.BANGUMI_OAUTH_PROXY_BASE_URL.isNotBlank()
-                )
+internal fun BangumiOAuthLoginCard(viaRelay: Boolean, onLogin: () -> Unit, onRelayChange: (Boolean) -> Unit) {
+    val relayConfigured = com.acgcompass.BuildConfig.BANGUMI_OAUTH_PROXY_BASE_URL.isNotBlank()
+    val hasSecret = com.acgcompass.BuildConfig.BANGUMI_CLIENT_SECRET.isNotBlank()
+    val hasClientId = com.acgcompass.BuildConfig.BANGUMI_CLIENT_ID.isNotBlank()
+    val available = hasClientId && ((relayConfigured && viaRelay) || hasSecret)
     PrismCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -60,25 +58,35 @@ internal fun BangumiOAuthLoginCard(onLogin: () -> Unit) {
         ) {
             Text(text = "用 Bangumi 登录（OAuth）", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = if (hasBuildCredentials) {
-                    "此构建已启用 Bangumi OAuth。登录后，应用会在令牌到期前尝试自动续期。"
-                } else {
-                    "当前构建未配置 Bangumi OAuth，一键登录不可用；" +
-                        "仍可在上方保存个人 Access Token。"
+                text = when {
+                    !hasClientId || (!relayConfigured && !hasSecret) ->
+                        "当前构建未配置 Bangumi OAuth，一键登录不可用；仍可在上方保存个人 Access Token。"
+                    available -> "登录后，应用会在令牌到期前尝试自动续期。"
+                    else -> "没有经登录中转服务时一键登录用不了（这个安装包里不带登录用的应用密钥），可以改用上方的手动 Token。"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(
-                onClick = onLogin,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = hasBuildCredentials,
-            ) {
+            if (relayConfigured && hasClientId) {
+                ToggleRow(
+                    label = "经登录中转服务登录",
+                    description = BANGUMI_RELAY_DESCRIPTION,
+                    checked = viaRelay,
+                    enabled = true,
+                    onCheckedChange = onRelayChange,
+                )
+            }
+            Button(onClick = onLogin, modifier = Modifier.fillMaxWidth(), enabled = available) {
                 Text("用 Bangumi 登录")
             }
         }
     }
 }
+
+/** 登录中转服务开关的说明（设置页和首启引导共用）。 */
+internal const val BANGUMI_RELAY_DESCRIPTION: String =
+    "国内常见网络打不开 Bangumi 的登录页，一键登录要经登录中转服务：登录页、账号密码和验证码由它转交给 Bangumi，" +
+        "令牌也在那里换取。不勾选的话，在普通网络环境里不能用一键登录（可以改用手动填 Token）。"
 
 // region 可复用基础块
 
@@ -319,6 +327,7 @@ internal fun SourceSettingsCard(card: SourceCardState, actions: SettingsActions,
         ConnectionTestResultRow(test = card.test, onOpenDoc = actions.onOpenDoc)
         FlatDivider()
         SourceSettingsActions(card = card, actions = actions)
+        card.keyLink?.let { KeyLinkButton(link = it, onOpen = actions.onOpenDoc) }
         DocLinkButton(url = card.docUrl, onOpenDoc = actions.onOpenDoc)
     }
 }
@@ -515,6 +524,7 @@ internal fun AiProviderSettingsCard(
             TextButton(onClick = actions.onAiClear) { Text("清除") }
         }
 
+        card.keyLink?.let { KeyLinkButton(link = it, onOpen = actions.onOpenDoc) }
         DocLinkButton(url = card.docUrl, onOpenDoc = actions.onOpenDoc)
     }
 }

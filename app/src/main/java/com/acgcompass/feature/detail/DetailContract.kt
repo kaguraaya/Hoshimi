@@ -453,6 +453,8 @@ data class DetailExtras(
     val bangumiLoad: ExtrasLoad = ExtrasLoad.LOADING,
     val creditsFailed: Boolean = false,
     val commentsFailed: Boolean = false,
+    /** 显示的短评是本机缓存时的写入时间；null 表示刚从网络拿到或没有短评。 */
+    val commentsCachedAt: Long? = null,
     /** 没拉到的原因；null 表示没失败或原因不明。 */
     val failure: com.acgcompass.domain.detail.ExtrasFailure? = null,
 )

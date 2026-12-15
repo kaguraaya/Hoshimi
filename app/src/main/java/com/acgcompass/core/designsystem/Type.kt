@@ -8,7 +8,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 
 /**
- * Material 3 type scale for ACG Compass .
+ * Material 3 type scale for Hoshimi.
  *
  * Uses the platform default [FontFamily] (no bundled fonts) and the standard Material 3 scale,
  * tuned slightly for readability of mixed CJK + Latin titles (work names appear in Chinese,

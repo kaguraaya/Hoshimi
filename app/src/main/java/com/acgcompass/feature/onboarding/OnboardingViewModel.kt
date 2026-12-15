@@ -2,30 +2,31 @@ package com.acgcompass.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.acgcompass.BuildConfig
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SecretBundle
 import com.acgcompass.data.credential.SourceId
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.SettingsState
+import com.acgcompass.feature.settings.toProviderStorageId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * 首启引导 ViewModel。MVVM + Hilt + StateFlow。
+ * 首启引导 ViewModel。
  *
- * 职责：
- * - 读取 [SettingsDataStore.onboardingShown]，对外暴露 [shouldShowOnboarding] 供导航层决定
- *   是否在进入主界面前先展示引导。
- * - 用户完成引导后调用 [onOnboardingComplete]，将 `onboardingShown` 持久化为 `true`，
- *   保证引导只展示一次。
- *
- * 引导文案为纯静态内容（[OnboardingUiState.DEFAULT]），不在此计算。
+ * - [shouldShowOnboarding]：导航层据此决定进入主界面前要不要先显示引导。
+ * - 引导里的选择和当前页放在这里（[setup]、[page]），从引导打开一键登录再回来时不会丢。
+ * - [onOnboardingComplete]：一次性保存所有选择，再标记引导已展示。
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
@@ -34,10 +35,7 @@ class OnboardingViewModel @Inject constructor(
 ) : ViewModel() {
 
     /**
-     * 是否需要展示首启引导。
-     *
-     * 初始值为 `false`：在首帧 DataStore 尚未发射前不展示引导，避免老用户「闪现」引导页；
-     * 首次启动用户会在 DataStore 首次发射（`onboardingShown == false`）后切换为 `true`。
+     * 是否需要展示首启引导。初始为 `false`：DataStore 第一次发出值之前不显示，避免老用户闪一下引导页。
      */
     val shouldShowOnboarding: StateFlow<Boolean> =
         settingsDataStore.onboardingShown
@@ -48,76 +46,79 @@ class OnboardingViewModel @Inject constructor(
                 initialValue = false,
             )
 
-    /**
-     * 用户完成引导时：
-     * - 可选快速配置：一次性加密保存 Bangumi 个人 Token 与 AI 配置；
-     *   到 `CredentialStore`（与设置页同一落盘路径）；均可留空跳过，空值不写入。敏感值绝不写 DataStore / 日志。
-     * - 把 Bangumi API 设为社区反代（[SettingsState.COMMUNITY_PROXY_BANGUMI_API_BASE_URL]）——官方地址在部分网络
-     *   需特殊环境，反代通常可直连；**仅首启写入**（引导只展示一次），不影响已配置官方地址的老用户。
-     * - [OnboardingSetup.consentToProxyToken] 决定是否允许个人 Token 发往非官方地址；未同意时仅公共搜索经过反代。
-     * - 持久化 `onboardingShown = true`，引导不再展示。
-     */
-    fun onOnboardingComplete(setup: OnboardingSetup, onPersisted: () -> Unit = {}) {
+    private val mutableSetup = MutableStateFlow(OnboardingSetup())
+    val setup: StateFlow<OnboardingSetup> = mutableSetup.asStateFlow()
+
+    private val mutablePage = MutableStateFlow(OnboardingPage.WELCOME)
+    val page: StateFlow<OnboardingPage> = mutablePage.asStateFlow()
+
+    /** 是否已经保存了 Bangumi 登录凭据（一键登录回来后显示「已登录」）。 */
+    val bangumiLoggedIn: StateFlow<Boolean> = credentialStore.observeStatus()
+        .map { it[SourceId.BANGUMI]?.configured == true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** 构建里配置了登录中转服务和 App ID：引导里才显示一键登录相关的选项。 */
+    val relayConfigured: Boolean =
+        BuildConfig.BANGUMI_OAUTH_PROXY_BASE_URL.isNotBlank() && BuildConfig.BANGUMI_CLIENT_ID.isNotBlank()
+
+    fun update(transform: (OnboardingSetup) -> OnboardingSetup) = mutableSetup.update(transform)
+
+    fun showPage(page: OnboardingPage) {
+        mutablePage.value = page
+    }
+
+    /** 打开一键登录前，先把网络相关的选择存下来：登录走不走中转、登录后读账号信息走哪个地址都看它们。 */
+    fun openBangumiLogin(navigate: () -> Unit) {
         viewModelScope.launch {
-            // 先持久化完成标志，全部写入结束后再回调导航，避免 ViewModel 销毁导致写入被取消。
-            settingsDataStore.setOnboardingShown(true)
-            // 可选 Bangumi Token 与既有凭据合并，仅覆盖 token。
-            val bangumiToken = setup.bangumiToken.trim().takeIf { it.isNotEmpty() }
-            if (bangumiToken != null) {
+            saveNetworkChoices(mutableSetup.value)
+            navigate()
+        }
+    }
+
+    /**
+     * 完成引导：保存网络选择、手动 Token、AI 配置和补充评分的平台，最后标记引导已展示。
+     * 全部写完才回调 [onPersisted] 离开引导页，免得页面销毁导致写入被取消。
+     */
+    fun onOnboardingComplete(onPersisted: () -> Unit = {}) {
+        val setup = mutableSetup.value
+        viewModelScope.launch {
+            saveNetworkChoices(setup)
+            setup.bangumiToken.trim().takeIf { it.isNotEmpty() }?.let { token ->
                 val existing = runCatchingCancellable { credentialStore.get(SourceId.BANGUMI) }.getOrNull()
-                credentialStore.put(SourceId.BANGUMI, (existing ?: SecretBundle()).copy(token = bangumiToken))
+                credentialStore.put(SourceId.BANGUMI, (existing ?: SecretBundle()).copy(token = token))
             }
-            // 仅在 API Key 非空时保存 AI 配置，并根据 baseUrl 持久化 provider 类型。
-            val aiApiKey = setup.aiApiKey.trim().takeIf { it.isNotEmpty() }
-            if (aiApiKey != null) {
-                val baseUrl = setup.aiBaseUrl.trim().takeIf { it.isNotEmpty() }
-                val model = setup.aiModel.trim().takeIf { it.isNotEmpty() }
+            setup.aiApiKey.trim().takeIf { it.isNotEmpty() }?.let { key ->
                 val existing = runCatchingCancellable { credentialStore.get(SourceId.AI_PROVIDER) }.getOrNull()
                 credentialStore.put(
                     SourceId.AI_PROVIDER,
-                    (existing ?: SecretBundle()).copy(apiKey = aiApiKey, baseUrl = baseUrl, model = model),
+                    (existing ?: SecretBundle()).copy(
+                        apiKey = key,
+                        baseUrl = setup.aiBaseUrl.trim().takeIf(String::isNotEmpty),
+                        model = setup.aiModel.trim().takeIf(String::isNotEmpty),
+                    ),
                 )
-                settingsDataStore.setAiProviderId(inferProviderId(baseUrl))
+                settingsDataStore.setAiProviderId(setup.aiProvider.toProviderStorageId())
             }
-            settingsDataStore.setBangumiApiBaseUrl(
-                if (setup.useCommunityProxy) {
-                    SettingsState.COMMUNITY_PROXY_BANGUMI_API_BASE_URL
-                } else {
-                    SettingsState.DEFAULT_BANGUMI_API_BASE_URL
-                },
-            )
-            // A token may only be sent to a non-official endpoint when both
-            // switches are enabled.  Turning the public proxy off revokes the
-            // consent for this setup, even if the checkbox was left selected.
-            settingsDataStore.setBangumiNonOfficialTokenConsent(
-                setup.useCommunityProxy && setup.consentToProxyToken,
-            )
-            // 全部持久化完成后再离开引导页。
+            settingsDataStore.setAnilistEnabled(setup.anilistEnabled)
+            settingsDataStore.setJikanEnabled(setup.tenraiEnabled)
+            settingsDataStore.setVndbEnabled(setup.vndbEnabled)
+            settingsDataStore.setOnboardingShown(true)
             onPersisted()
         }
     }
 
-    /**
-     * 由 OpenAI 兼容端点 [baseUrl] 推断 provider 类型。
-     * 引导页默认推荐 DeepSeek；未识别的自定义端点归为 CUSTOM。
-     */
-    private fun inferProviderId(baseUrl: String?): String {
-        val u = baseUrl?.lowercase().orEmpty()
-        return when {
-            u.isBlank() || u.contains("deepseek") -> PROVIDER_DEEPSEEK
-            u.contains("openrouter") -> PROVIDER_OPENROUTER
-            u.contains("googleapis") || u.contains("generativelanguage") -> PROVIDER_GEMINI
-            u.contains("openai.com") -> PROVIDER_OPENAI
-            else -> PROVIDER_CUSTOM_OPENAI_COMPAT
-        }
+    private suspend fun saveNetworkChoices(setup: OnboardingSetup) {
+        settingsDataStore.setBangumiApiBaseUrl(
+            if (setup.useCommunityProxy) {
+                SettingsState.COMMUNITY_PROXY_BANGUMI_API_BASE_URL
+            } else {
+                SettingsState.DEFAULT_BANGUMI_API_BASE_URL
+            },
+        )
+        settingsDataStore.setBangumiOAuthViaRelay(setup.oauthViaRelay)
     }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
-        const val PROVIDER_DEEPSEEK = "DEEPSEEK"
-        const val PROVIDER_OPENROUTER = "OPENROUTER"
-        const val PROVIDER_GEMINI = "GEMINI"
-        const val PROVIDER_OPENAI = "OPENAI"
-        const val PROVIDER_CUSTOM_OPENAI_COMPAT = "CUSTOM_OPENAI_COMPAT"
     }
 }

@@ -43,6 +43,8 @@ data class DetailExtrasData(
     @Transient val creditsFailed: Boolean = false,
     /** 短评这次没拉到（不写入缓存）。 */
     @Transient val commentsFailed: Boolean = false,
+    /** 显示的短评来自本机缓存时，缓存写入的时间；刚从网络拿到的为 `null`（不写入缓存）。 */
+    @Transient val commentsCachedAt: Long? = null,
     /** 这次没拉到的原因（不写入缓存）。 */
     @Transient val failure: ExtrasFailure? = null,
 )

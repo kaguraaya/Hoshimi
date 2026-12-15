@@ -2,6 +2,8 @@ package com.acgcompass.core.network.di
 
 import com.acgcompass.core.network.HttpClientFactory
 import com.acgcompass.core.network.HttpTimeouts
+import com.acgcompass.core.network.NetworkActivityInterceptor
+import com.acgcompass.core.network.NetworkActivityRecorder
 import com.acgcompass.core.network.NetworkConstants
 import com.acgcompass.core.network.NetworkJson
 import com.acgcompass.core.network.RetrofitFactory
@@ -29,9 +31,7 @@ import retrofit2.Retrofit
  * - 预绑定转换器的 [Retrofit.Builder]（各源补 baseUrl 后构建）；
  * - AniList 的 [GraphQlClient]（薄 OkHttp GraphQL POST 调用器，见其 KDoc 决策说明）。
  *
- * 拦截器链（UserAgent / Auth / RateLimit / Timeout）由 `InterceptorModule` 提供，
- * 并在 [provideBaseOkHttpClient] / [provideAiOkHttpClient] 中按
- * `UserAgent → Auth → RateLimit → Timeout` 顺序注入到 [HttpClientFactory.build]。
+ * 拦截器由 `InterceptorModule` 提供，安装顺序见 [provideBaseOkHttpClient] / [provideAiOkHttpClient] 里的注释。
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -44,6 +44,7 @@ object NetworkModule {
     @Provides
     @Singleton
     @BaseOkHttpClient
+    @Suppress("LongParameterList") // Hilt 逐个注入拦截器，拆成参数对象反而看不出安装顺序。
     fun provideBaseOkHttpClient(
         @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
         bangumiBaseUrlInterceptor: com.acgcompass.core.network.interceptor.BangumiBaseUrlInterceptor,
@@ -51,15 +52,18 @@ object NetworkModule {
         authInterceptor: AuthInterceptor,
         rateLimitInterceptor: RateLimitInterceptor,
         timeoutInterceptor: TimeoutInterceptor,
+        networkActivityRecorder: NetworkActivityRecorder,
     ): OkHttpClient = HttpClientFactory.build(
         timeouts = HttpTimeouts.REST,
-        // 顺序：UserAgent → Auth → BangumiBaseUrl → Timeout；限流放在网络层（HTTP 缓存之后），
-        // 命中本地缓存的响应不占各数据源的请求额度，也不用排队。
+        // 顺序：UserAgent → Auth → BangumiBaseUrl → Timeout → 网络活动记录；限流放在网络层（HTTP 缓存之后），
+        // 命中本地缓存的响应不占各数据源的请求额度，也不用排队。记录放在应用层最后：这时地址已按设置改写，
+        // 记下的是实际访问的域名；它之后才是 HTTP 缓存，所以能区分缓存命中和真正的网络请求。
         interceptors = listOf(
             userAgentInterceptor,
             authInterceptor,
             bangumiBaseUrlInterceptor,
             timeoutInterceptor,
+            NetworkActivityInterceptor(networkActivityRecorder),
         ),
         networkInterceptors = listOf(rateLimitInterceptor),
         // 20MB HTTP 响应磁盘缓存，复用条目/评分/评论等 GET 响应（缓存利用）。
@@ -76,12 +80,14 @@ object NetworkModule {
         userAgentInterceptor: UserAgentInterceptor,
         authInterceptor: AuthInterceptor,
         rateLimitInterceptor: RateLimitInterceptor,
+        networkActivityRecorder: NetworkActivityRecorder,
     ): OkHttpClient = HttpClientFactory.build(
         timeouts = HttpTimeouts.AI,
         // AI 走独立超时档（不安装 10s TimeoutInterceptor）；鉴权/限流按请求标注的源透传或注入。
         interceptors = listOf(
             userAgentInterceptor,
             authInterceptor,
+            NetworkActivityInterceptor(networkActivityRecorder),
             rateLimitInterceptor,
         ),
     )

@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.luminance
 import com.acgcompass.domain.model.ThemePreset
 
 /**
- * Brand color palette and Material 3 color schemes for ACG Compass .
+ * Brand color palette and Material 3 color schemes for Hoshimi.
  *
  * These hand-tuned light/dark schemes are the brand fallback used on devices that do not support
  * Android 12+ dynamic color. On Android 12+ they are replaced at runtime by the wallpaper-derived

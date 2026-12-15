@@ -386,6 +386,8 @@ class BroadcastScheduleRepositoryImpl @Inject constructor(
                     )
                 },
             )
+            // 用户手动把这个条目指定给了别的作品时，放送表不改写那条链接。
+            if (sourceLinkDao.isPinnedElsewhere(entry.source, entry.sourceItemId, entry.workId)) return@forEach
             sourceLinkDao.upsert(
                 SourceLinkEntity(
                     id = "${entry.source}:${entry.sourceItemId}",

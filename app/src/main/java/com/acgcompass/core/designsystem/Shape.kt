@@ -5,7 +5,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3 rounded shape scale for ACG Compass .
+ * Material 3 rounded shape scale for Hoshimi.
  *
  * Slightly rounder than the M3 defaults to give the unified [WorkCard] and state scaffolds a soft,
  * modern feel. The scale runs from `extraSmall` (chips/tags) up to `extraLarge` (bottom sheets and

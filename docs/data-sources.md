@@ -32,7 +32,9 @@
 - 代码分工：`WorkRepositoryImpl` 只负责观察本地作品、首页本季与榜单分页，其余交给协作类——
   搜索 `WorkSearchCoordinator`、评分读取与刷新 `WorkRatingRefresher`、公共缓存补充 `PublicCacheFiller`、
   跨源补齐 `CrossSourceLinker`、单源评分拉取 `SourceRatingFetcher`；所有写库（作品、源链接、评分行、公共缓存登记）经 `WorkRowWriter`，
-  主键规则（`WorkRowIds`）和「手动匹配不被覆盖」的语义只有一份。
+  主键规则（`WorkRowIds`）和「手动匹配不被覆盖」的语义只有一份：用户手动纠正过的链接，条目和所属作品都保留，
+  搜索 / 榜单重新聚类时不会被挂到别的作品下；跨源补齐和放送表也不会把用户已经指定给别的作品的条目再挂过来。
+  读链接时手动纠正的排在前面（`SourceLinkDao.getByWork` / `getBySourceItem`），补评分取到的是用户选的那个条目。
 - 聚类时每部作品的归一化标题、季度序号和衍生标记只计算一次（`CrossSourceMerge` 的 `MergeKey`），
   公共缓存补充一次几百条候选也在百毫秒级完成（600 条：约 4 秒 → 约 60 毫秒，JVM 实测，结果不变）。
 
@@ -136,7 +138,38 @@ Bangumi 公开 API 没有删除收藏的接口，修改收藏也不能写日期�
 **线路**：Bangumi 官方 API 只有 `api.bgm.tv` 一个生产域名（经 Cloudflare），没有官方备用线路；`api.bgm38.tv` 是数据会重置的开发环境，
 `next.bgm.tv` 是新版网页的私有接口，没有兼容性保证。网页 `bangumi.tv` 不经 Cloudflare、也不提供 API，所以会出现网页能打开而 API 连不上的情况。
 应用支持在设置里换成社区反代或自定义地址；非官方地址默认不发送个人 Token，需要用户确认风险。
+凭据能不能经当前地址发出由 `bangumiTokenRoute()` 决定：官方地址照常发；第三方地址在「没同意」或「不转发」时不发。
+「不转发」包括内置反代 `bgmapi.anibt.net`（实测：带无效 Token 请求 `/v0/me`，官方回 access token expired，它回 need Login，和不带 Token 一样，
+说明它不把 `Authorization` 转给 Bangumi），以及实测出来的地址（`bangumiTokenIgnoredHost`，用户重新同意转发时清掉再测）。
+不发时（`BangumiBaseUrlInterceptor`）：公开请求去掉 `Authorization` 后照常发往该地址；已登录时的个人请求（`/v0/me`、`/v0/users/-/…`，
+包括全部收藏写入）不发出，以 `BangumiTokenWithheldException`（原因 `NOT_CONSENTED` / `NOT_FORWARDED`）结束，调用方得到写明原因的 `AppError.Unauthorized`。
+`AuthInterceptor` 只看**实际发出的请求**：带着 Token 发往官方地址却回 401，才清掉登录；发往第三方地址回 401 只记下「这个地址不转发」
+（`NetworkCredentialProvider.onTokenNotAccepted`），403 一律不清。所以内置社区反代只能取公开内容，收藏同步要能直连官方地址或用会转发凭据的自建反代。
+内置的社区反代候选只有 `bgmapi.anibt.net`；它把封面地址改写成 `bgmimg.anibt.net`，同样支持下面的缩小版路径。
 HTTP 客户端开启了 15 秒一次的 HTTP/2 心跳，长连接被中途掐断时会关闭重建，避免请求一直卡在死连接上。
+
+**各项能力走的地址**（同一个 Bangumi，不同功能的线路不一样，连不上时要分开看）：
+
+| 能力 | 地址 | 跟随「Bangumi API 地址」设置 |
+| --- | --- | --- |
+| 条目、搜索、排行 | `api.bgm.tv/v0`（带 Bangumi 标记，由 `BangumiBaseUrlInterceptor` 改写） | 是 |
+| Staff 与角色 | `v0/subjects/{id}/persons`、`/characters` | 是 |
+| 个人同步（`v0/me`、收藏读写） | `v0/me`、`v0/users/…` | 是；非官方地址且用户没同意时去掉 Authorization |
+| 公共短评 | `next.bgm.tv/p1/subjects/{id}/comments`（不带标记） | 否，固定直连（社区反代不提供 `/p1/`，实测返回 404） |
+| 一键登录 | 授权页、登录、令牌换取 / 刷新都经构建时配置的登录中转服务（`BANGUMI_OAUTH_PROXY_BASE_URL`），用户可以在引导和设置里关掉（`bangumiOAuthViaRelay`，`BangumiOAuthRelaySwitch`）；没配置或关掉时直接用 `bangumi.tv/oauth/`，这时需要构建里带应用密钥，正式包不带，所以一键登录不可用，续期也跳过而不是清掉登录 | 否 |
+| 其它评分源 | AniList GraphQL、Tenrai、MAL 官方、VNDB | 各自直连 |
+
+没有自动切换地址：个人 Token、登录和写入请求不会被自动发到别的地址。连不上时可以在「设置 → 网络状况」逐项检测，再手动换地址。
+
+**网络状况**（`NetworkCapabilityCheckerImpl`、`feature/network`）：逐项检测公共作品资料、Staff 与角色、公共短评、登录页、个人同步、
+另一个 API 地址和已启用的其它评分源。公共资料、Staff、短评、另一个地址都是强制联网的匿名 GET（不读 HTTP 缓存、不带 Token），
+走和日常请求同一个 HTTP 客户端；登录页只请求授权地址的第一跳、不跟随跳转（经登录中转服务时第一跳由中转服务自己回应，不会去请求 bgm.tv），
+探测用的 HTTP 客户端不共享应用内浏览器的 Cookie。「另一个 API 地址」只用来对照，不带 Token、不改设置、不计入各能力的最近状态。
+每项显示访问的域名、是第几方的服务器，以及平时最近一次成功和出错（`NetworkActivityRecorder`，只在内存里，按能力分类：
+`NetworkActivityInterceptor` 装在应用层拦截器最后，这时地址已经改写、HTTP 缓存还在后面，所以能记下实际访问的域名并区分缓存命中和网络请求；
+限速排队时间由 `RateLimitInterceptor` 写进同一条记录，记录里也标明是前台还是后台请求）。登录页（应用内浏览器）里的请求也按「登录」分类记下，
+页面打不开时直接提示原因和「先不登录」：页面还没显示出来、又是连接类失败（超时、连不上、找不到域名）时先自动重试一次（`LoginLoadPolicy`），
+30 秒内什么都没显示出来按超时处理；浏览器自带的错误页始终被说明层盖住。图片客户端也装了同一个记录拦截器，按「封面图片」只计数，不影响各能力的状态。
 
 ## 5. 缓存与失败处理
 
@@ -144,11 +177,24 @@ HTTP 客户端开启了 15 秒一次的 HTTP/2 心跳，长连接被中途掐断
 - 收到 `429` / `503` 后按 `Retry-After` 退避（没有 `Retry-After` 的 429 只让后台长时间退避，前台停 5 秒，见 [rate-limits.md](rate-limits.md)），不重试同一个请求。
 - `429`、`503`、`504`、DNS、TLS、连接或读取失败只进入冷却并保留旧值，不写入「无评分」负缓存。
 - 补充源不可用时，详情页保留 Bangumi、AniList 和本地缓存，渐进展示，不自动换用 Jikan。
+- 短评单独降级：短评接口返回 404 时当作没有短评，其它非 2xx 和网络错误算失败，不写缓存；评论摘要一栏区分「正在加载」「这次没连上（可重新加载）」
+  「下面是 x 天前存下的短评」「还没有人写短评」，简介、标签、Staff 等其它内容不受影响。AI 评价没拿到短评时，来源标注不写「根据短评」。
 - 打开详情页时，某个源的本地限速额度剩余不到四分之一（或处于暂停）而本地已有它的评分，就先用本地的，不排队刷新；
   没有本地评分的源照常请求。哪个平台这次没拿到、为什么，记在「设置 → 后台任务 → 详情页各平台评分」。
 - 给本地作品找 Tenrai（MAL）对应条目时不带 `sfw=true`：Tenrai 的这个过滤会把 MAL 分级 R+（轻度裸露）的普通作品也去掉，带上就永远匹配不到；连通性测试仍然带。
 - 「平台上暂无评分」的负缓存：放送中或近一年的作品 1 天后再查，其余 7 天；后台任务页的说明会列出仍然没有评分的平台是已关联但暂无评分（附查询时间），还是没找到对应条目。
 - MyAnimeList 官方搜索要求关键词至少 3 个字符，更短的标题（如「氷菓」）不发请求，免得每次收到 400 被记成失败、反复重试。
+- 封面图片由 Coil 下载和缓存（`BangumiCoverSizeInterceptor`）：
+  - 先按当前 API 地址换图床（`bangumiImageHostFor`：官方 API → `lain.bgm.tv`，内置反代 → `bgmimg.anibt.net`，自定义地址不换；两家 `/pic/…` 路径相同），
+    作品资料里存的旧地址可能来自另一个 API；
+  - 列表里的小封面按显示需要的宽度换成缩小版（`/pic/cover/l/…` → `/r/200|400|800/pic/cover/l/…`，取不小于需要宽度的最小一档，
+    需要的比 800 还宽就用原图）；原图已经在磁盘缓存里时直接用原图；
+  - 依次尝试：缩小版 → 当前图床的原图 → 另一家图床的原图 → 存下来的原地址，前一个失败或超过等待上限（第一个 8 秒、中间 12 秒、
+    最后一个 20 秒）才试下一个；读不到当前 API 地址时也会试到另一家图床。换过去的地址一律用 https。详情页大图、查看器和保存到相册都还是原图；
+    其它平台的图片不经过这些步骤；
+  - 几个地址都没取到时交给 `CoverRepairQueue`：按封面地址找到作品，有 Bangumi 条目的在后台重新取一次条目资料
+    （一个请求，`RequestPriority.BACKGROUND`），把作品里存的封面换成当前 API 给的地址，列表随作品表自动刷新。
+    同一部作品 12 小时内最多一次，任意 10 分钟内最多 20 部，一次只处理一部；还没取到就离开页面造成的取消不算失败。
 - 作品资料（`work_features`）长期保存，「缓存管理」里的清理不会删除；它是口味算法的输入，见 [taste-algorithm.md](taste-algorithm.md) §2。
   Bangumi 条目详情和搜索结果里的 `rating.count`（1–10 分各档人数）一并存下（`ratingHistogram`）；收藏列表内嵌的条目不带这一项，
   刷新资料时补上，不会用空值覆盖已有的分布。

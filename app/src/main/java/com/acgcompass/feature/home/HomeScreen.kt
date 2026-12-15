@@ -68,6 +68,8 @@ import com.acgcompass.core.ui.AcgTopLevelTopBar
 import com.acgcompass.core.ui.ScreenContentPadding
 import com.acgcompass.core.ui.StateScaffold
 import com.acgcompass.core.ui.UiState
+import com.acgcompass.domain.onboarding.FirstRunDestination
+import com.acgcompass.domain.onboarding.FirstRunTasks
 import com.acgcompass.domain.schedule.BroadcastScheduleEntry
 import java.time.Instant
 import java.time.ZoneId
@@ -100,9 +102,12 @@ fun HomeRoute(
     onOpenSettings: () -> Unit = {},
     onOpenHomeModules: () -> Unit = {},
     onOpenSchedule: () -> Unit = {},
+    onOpenFirstRunStep: (FirstRunDestination) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
+    firstRunViewModel: FirstRunTasksViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val firstRunTasks by firstRunViewModel.tasks.collectAsStateWithLifecycle()
     val syncMessage by viewModel.syncMessage.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val needsConfig by viewModel.needsBangumiConfig.collectAsStateWithLifecycle()
@@ -141,6 +146,12 @@ fun HomeRoute(
         refreshing = refreshing,
         onPullRefresh = viewModel::onPullRefresh,
         onRetry = viewModel::onRetry,
+        firstRunTasks = firstRunTasks,
+        firstRunActions = FirstRunCardActions(
+            onOpen = onOpenFirstRunStep,
+            onCollapsedChange = firstRunViewModel::setCollapsed,
+            onHide = firstRunViewModel::hide,
+        ),
     )
 }
 
@@ -164,6 +175,8 @@ fun HomeScreen(
     refreshing: Boolean = false,
     onPullRefresh: () -> Unit = {},
     onRetry: () -> Unit = {},
+    firstRunTasks: FirstRunTasks? = null,
+    firstRunActions: FirstRunCardActions = FirstRunCardActions(),
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -204,6 +217,7 @@ fun HomeScreen(
                         onOpenRecommender = onOpenRecommender,
                         onOpenWork = onOpenWork,
                         onOpenSchedule = onOpenSchedule,
+                        firstRun = firstRunTasks?.let { FirstRunCardModel(it, firstRunActions) },
                     )
                 }
             }
@@ -213,13 +227,15 @@ fun HomeScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-@Suppress("LongMethod", "CyclomaticComplexMethod")
+// 首页各卡片的回调逐个传入，合成参数对象反而看不出每张卡用什么。
+@Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList")
 private fun HomeContent(
     data: HomeUiState,
     onManualSync: () -> Unit,
     onOpenRecommender: (List<String>) -> Unit,
     onOpenWork: (String) -> Unit,
     onOpenSchedule: () -> Unit,
+    firstRun: FirstRunCardModel? = null,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -232,6 +248,12 @@ private fun HomeContent(
         ),
         verticalArrangement = Arrangement.spacedBy(PrismMetrics.CardGap),
     ) {
+        // 新手任务卡：新用户自动显示；收起后折叠成一行，选了「不再显示」才拿掉。
+        if (firstRun?.tasks?.visible == true) {
+            item(key = "first-run-tasks") {
+                FirstRunTasksCard(tasks = firstRun.tasks, actions = firstRun.actions)
+            }
+        }
         // 今晚看什么大卡。
         if (HOME_MOD_TODAY in data.enabledModules) {
             item(key = "hero") {

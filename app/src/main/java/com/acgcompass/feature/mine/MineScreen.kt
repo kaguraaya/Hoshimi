@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.SaveAlt
@@ -73,8 +74,10 @@ fun MineRoute(
     onOpenTrash: () -> Unit = {},
     share: MineShareActions = MineShareActions(),
     viewModel: MineViewModel = hiltViewModel(),
+    firstRunViewModel: com.acgcompass.feature.home.FirstRunTasksViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val firstRunTasks by firstRunViewModel.tasks.collectAsStateWithLifecycle()
     val syncMessage by viewModel.syncMessage.collectAsStateWithLifecycle()
     val syncing by viewModel.syncing.collectAsStateWithLifecycle()
     val showMessage = com.acgcompass.core.ui.LocalAppMessenger.current
@@ -96,6 +99,15 @@ fun MineRoute(
         onOpenTrash = onOpenTrash,
         share = share,
         modifier = modifier,
+        // 只在用户选了「不再显示」、任务又没做完时给一个重新打开的入口。
+        onShowFirstRunTasks = if (firstRunTasks?.offerReopen == true) {
+            {
+                firstRunViewModel.show()
+                showMessage("首页已经显示新手任务")
+            }
+        } else {
+            null
+        },
     )
 }
 
@@ -125,6 +137,7 @@ fun MineScreen(
     onOpenLibrary: (String?) -> Unit = {},
     onOpenTrash: () -> Unit = {},
     share: MineShareActions = MineShareActions(),
+    onShowFirstRunTasks: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -168,6 +181,7 @@ fun MineScreen(
                             onOpenDataSettings = onOpenDataSettings,
                             onOpenAbout = onOpenAbout,
                             onOpenTrash = onOpenTrash,
+                            onShowFirstRunTasks = onShowFirstRunTasks,
                         )
                     }
                 }
@@ -362,12 +376,14 @@ private fun StatRow(label: String, value: String) {
 
 /** 入口：口味画像、设置、备份与导出、关于——成组的行，行首圆形图标底，行尾箭头。 */
 @Composable
+@Suppress("LongParameterList") // 「我的」页每个入口一个导航回调
 private fun ActionsCard(
     onOpenTasteProfile: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onOpenDataSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenTrash: () -> Unit,
+    onShowFirstRunTasks: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("更多")
@@ -396,6 +412,15 @@ private fun ActionsCard(
                 leading = { IconWell(Icons.Outlined.Delete) },
             )
             RowGroupDivider()
+            if (onShowFirstRunTasks != null) {
+                NavRow(
+                    title = "新手任务",
+                    supporting = "在首页重新显示：评分、口味画像、推荐、备份",
+                    onClick = onShowFirstRunTasks,
+                    leading = { IconWell(Icons.Outlined.Flag) },
+                )
+                RowGroupDivider()
+            }
             NavRow(title = "关于", onClick = onOpenAbout, leading = { IconWell(Icons.Outlined.Info) })
         }
     }

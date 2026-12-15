@@ -122,6 +122,8 @@ class WorkRepositoryBehaviorTest {
         val link = db.sourceLinkDao().getBySourceItem(SourceId.BANGUMI.name, "100")
         assertEquals(true, link?.userOverridden)
         assertEquals("LOCAL:BANGUMI:100", link?.id)
+        // 手动纠正的链接仍挂在用户选的作品下，不被这次聚类的代表作品替换。
+        assertEquals("LOCAL", link?.workId)
     }
 
     @Test

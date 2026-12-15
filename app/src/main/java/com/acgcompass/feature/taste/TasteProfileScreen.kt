@@ -61,6 +61,7 @@ fun TasteProfileRoute(
     onOpenSettings: () -> Unit = {},
     onOpenManualReview: () -> Unit = {},
     onOpenRanking: () -> Unit = {},
+    onRateWorks: () -> Unit = {},
     viewModel: TasteProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -108,6 +109,7 @@ fun TasteProfileRoute(
         classificationState = classificationState,
         onOpenManualReview = onOpenManualReview,
         onOpenRanking = onOpenRanking,
+        onRateWorks = onRateWorks,
         // 手动 AI 标签升维分类（细化本地兜底为题材的未知标签）。
         onClassifyTags = {
             if (classifying) viewModel.onStopClassifyingTags() else viewModel.onClassifyTags()
@@ -141,6 +143,7 @@ fun TasteProfileScreen(
     onClassifyTags: () -> Unit = {},
     onOpenManualReview: () -> Unit = {},
     onOpenRanking: () -> Unit = {},
+    onRateWorks: () -> Unit = {},
 ) {
     AcgScreenScaffold(
         title = "口味画像",
@@ -155,11 +158,19 @@ fun TasteProfileScreen(
                 Icon(Icons.Outlined.Leaderboard, contentDescription = "口味排行")
             }
         },
-    ) { _ ->
+    ) { innerPadding ->
+        // 还没有画像：说明不登录、不填 AI Key 也能开始，给出「去评分」和「从 Bangumi 导入」两条路。
+        if (state is UiState.Empty) {
+            TasteProfileEmpty(
+                onRateWorks = onRateWorks,
+                onImportData = onImportData,
+                modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
+            )
+            return@AcgScreenScaffold
+        }
         StateScaffold(
             state = state,
             modifier = Modifier.fillMaxSize(),
-            // 空态 CTA 不再是死按钮——前往设置（Bangumi/同步）导入口味数据。
             onCta = { onImportData() },
         ) { profile ->
             Column(
@@ -175,6 +186,7 @@ fun TasteProfileScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                TasteGuideCard()
                 // 把「重新分析」「AI 升维分类」两个操作理清进同一张「分析与优化」卡片；按钮只保留短标签、
                 // 长说明使用辅助文本，进度条紧跟对应操作。
                 SectionCard("分析与优化") {
@@ -236,7 +248,7 @@ fun TasteProfileScreen(
                         )
                     }
                     Text(
-                        "让 AI 把认不出类别的社区标签归到更准确的维度，口味画像和预计评分会更准",
+                        "建议用：让 AI 把认不出类别的社区标签归到更准确的维度，口味画像和预计评分会更准",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

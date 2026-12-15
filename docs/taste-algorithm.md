@@ -460,7 +460,10 @@ z < 0：center + fall · z                                 不低于 5
 
 - AI 口味匹配：`DetailViewModel.buildDivergenceEvidence` 把预计评分、归因和相近作品作为证据交给 `AiTaskSpecs.tasteMatchPrompt`，AI 结果旁保留内置算法的数值。
 - AI 标签细分：`AiTagClassifier` 把本地规则归为笼统「题材」的社区标签细分到更精确的维度，结果作为画像的标签覆盖。
-- 是否把短评发给 AI 由「设置 → 隐私」控制。
+  它是可选的：不配置 AI 时标签全部由本地规则分类，画像、预计评分、口味匹配度照常计算；发给 AI 的只有这些标签名本身。
+- 是否把短评发给 AI 由「设置 → 隐私」控制。无剧透评价没拿到短评时，来源标注写明「这次没有拿到短评」。
+- 门槛（新手说明里用的是同一组常量）：有带标签的已评作品就能建画像；预计评分要 `PersonalDivergenceModel.MIN_SAMPLES` = 8 部有社区评分的已评作品；
+  已评作品回测要 `TasteBacktest.MIN_RATED` = 15 部。口味模型只用动画（§2）。
 
 ## 10. 代码位置
 

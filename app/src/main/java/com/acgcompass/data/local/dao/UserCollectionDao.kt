@@ -28,6 +28,13 @@ interface UserCollectionDao {
     @Query("SELECT COUNT(*) FROM user_collections")
     suspend fun count(): Int
 
+    /** 打过分的动画部数（新手任务的进度；口味模型只用动画）。 */
+    @Query(
+        "SELECT COUNT(*) FROM user_collections uc JOIN works w ON w.id = uc.localWorkId " +
+            "WHERE uc.rating IS NOT NULL AND uc.rating > 0 AND w.mediaType = 'ANIME'",
+    )
+    fun observeRatedAnimeCount(): kotlinx.coroutines.flow.Flow<Int>
+
     @Upsert
     suspend fun upsert(item: UserCollectionEntity)
 

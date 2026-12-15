@@ -206,6 +206,17 @@ fun AppNavHost(
                 onOpenSchedule = {
                     navController.navigateOnce(AppDestination.Schedule.route)
                 },
+                onOpenFirstRunStep = { destination ->
+                    if (destination == com.acgcompass.domain.onboarding.FirstRunDestination.DISCOVER_RANKING) {
+                        // 和底栏「发现 → 为你排行」是同一个页面。
+                        com.acgcompass.feature.discover.DiscoverTabRequest.request(
+                            com.acgcompass.feature.discover.DiscoverTab.TASTE,
+                        )
+                        navController.navigateToTopLevel(TopLevelDestination.DISCOVER)
+                    } else {
+                        navController.navigateOnce(firstRunRoute(destination))
+                    }
+                },
             )
         }
         composable(AppDestination.Discover.route) {
@@ -404,6 +415,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
             onClearCache = { navController.navigateOnce(AppDestination.CacheManagement.route) },
             onOpenCacheManagement = { navController.navigateOnce(AppDestination.CacheManagement.route) },
             onOpenBackgroundTasks = { navController.navigateOnce(AppDestination.BackgroundTasks.route) },
+            onOpenNetworkStatus = { navController.navigateOnce(AppDestination.NetworkStatus.route) },
             onOpenSource = { sourceKey ->
                 navController.navigateOnce(settingsSourceRoute(sourceKey))
             },
@@ -419,15 +431,23 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
             },
         ),
     ) { entry ->
+        val sourceKey = entry.arguments?.getString("source").orEmpty()
+        if (sourceKey == com.acgcompass.feature.settings.DATA_SOURCE_KEY) {
+            MarkFirstRunSeen(com.acgcompass.domain.onboarding.FirstRunStep.BACKUP)
+        }
         SettingsSourceScreen(
-            sourceKey = entry.arguments?.getString("source").orEmpty(),
+            sourceKey = sourceKey,
             onNavigateBack = { navController.popBackOnce() },
             onBangumiLogin = { navController.navigateOnce(AppDestination.BangumiOAuth.route) },
             onClearCache = { navController.navigateOnce(AppDestination.CacheManagement.route) },
             onOpenCacheManagement = { navController.navigateOnce(AppDestination.CacheManagement.route) },
             onOpenDataSafety = { navController.navigateOnce(AppDestination.DataSafety.route) },
             onOpenRecommendPreferences = { navController.navigateOnce(AppDestination.RecommendPreferences.route) },
+            onOpenNetworkStatus = { navController.navigateOnce(AppDestination.NetworkStatus.route) },
         )
+    }
+    composable(AppDestination.NetworkStatus.route) {
+        com.acgcompass.feature.network.NetworkStatusRoute(onBack = { navController.popBackOnce() })
     }
     composable(AppDestination.RecommendPreferences.route) {
         com.acgcompass.feature.settings.RecommendPreferencesRoute(onBack = { navController.popBackOnce() })
@@ -436,6 +456,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
         com.acgcompass.feature.tasks.BackgroundTasksRoute(onBack = { navController.popBackOnce() })
     }
     composable(AppDestination.DataSafety.route) {
+        MarkFirstRunSeen(com.acgcompass.domain.onboarding.FirstRunStep.BACKUP)
         com.acgcompass.feature.safety.DataSafetyRoute(onBack = { navController.popBackOnce() })
     }
     composable(AppDestination.CacheManagement.route) {
@@ -459,6 +480,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
     }
     composable(AppDestination.Onboarding.route) {
         OnboardingRoute(
+            onOpenBangumiLogin = { navController.navigateOnce(AppDestination.BangumiOAuth.route) },
             onFinished = {
                 // 引导完成：返回首页并清除引导页，避免回退又回到引导。
                 navController.navigate(AppDestination.Home.route) {
@@ -511,11 +533,13 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
         )
     }
     composable(AppDestination.TasteProfile.route) {
+        MarkFirstRunSeen(com.acgcompass.domain.onboarding.FirstRunStep.PROFILE)
         TasteProfileRoute(
             onBack = { navController.popBackOnce() },
             onOpenSettings = { navController.navigateOnce(AppDestination.Settings.route) },
             onOpenManualReview = { navController.navigateOnce(AppDestination.TagManualReview.route) },
             onOpenRanking = { navController.navigateOnce(AppDestination.TasteRanking.route) },
+            onRateWorks = { navController.navigateOnce(AppDestination.Discover.route) },
         )
     }
     composable(AppDestination.WatchReport.route) {
@@ -525,6 +549,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
         )
     }
     composable(AppDestination.TasteRanking.route) {
+        MarkFirstRunSeen(com.acgcompass.domain.onboarding.FirstRunStep.RECOMMEND)
         com.acgcompass.feature.tasteranking.TasteRankingRoute(
             onBack = { navController.popBackOnce() },
             onOpenWork = { workId -> navController.navigateOnce(detailRoute(workId)) },
