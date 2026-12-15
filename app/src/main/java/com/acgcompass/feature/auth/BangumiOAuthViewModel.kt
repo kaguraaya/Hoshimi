@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.core.network.NetworkActivityRecorder
+import com.acgcompass.core.network.NetworkOutcome
+import com.acgcompass.core.network.webPageEvent
 import com.acgcompass.core.security.BangumiOAuthSecurity
 import com.acgcompass.domain.auth.BangumiOAuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,7 +54,18 @@ sealed interface BangumiOAuthUiState {
 @HiltViewModel
 class BangumiOAuthViewModel @Inject constructor(
     private val oauthRepository: BangumiOAuthRepository,
+    private val networkRecorder: NetworkActivityRecorder,
 ) : ViewModel() {
+
+    /** 登录页里的每个请求（页面、脚本、验证码图片、登录提交）只计入网络统计。 */
+    fun onPageRequest(url: String) {
+        webPageEvent(url, NetworkOutcome.SUCCESS, countOnly = true)?.let(networkRecorder::record)
+    }
+
+    /** 登录页主页面加载完成 / 失败：更新「登录」这项能力的最近状态。 */
+    fun onPageResult(url: String, outcome: NetworkOutcome, httpCode: Int?) {
+        webPageEvent(url, outcome, httpCode)?.let(networkRecorder::record)
+    }
 
     private val _uiState = MutableStateFlow<BangumiOAuthUiState>(BangumiOAuthUiState.Loading)
     val uiState: StateFlow<BangumiOAuthUiState> = _uiState.asStateFlow()

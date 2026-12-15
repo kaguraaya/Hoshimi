@@ -274,6 +274,9 @@ enum class BangumiApiMode { OFFICIAL, COMMUNITY, CUSTOM }
  * @property consent 是否已确认「非官方 API + 个人 Token」隐私风险。
  * @property isOfficial 当前是否官方地址。
  * @property candidates 已联网核验可用的社区反代候选（label to url）。
+ * @property loggedIn 是否已保存 Bangumi 登录凭据（只看元数据，不读明文）。
+ * @property tokenNotForwarded 当前地址不会把登录凭据转给 Bangumi（内置反代已实测，或这里实测出来）。
+ * @property oauthViaRelay 一键登录是否经登录中转服务。
  */
 data class BangumiApiUiState(
     val mode: BangumiApiMode = BangumiApiMode.OFFICIAL,
@@ -282,13 +285,15 @@ data class BangumiApiUiState(
     val consent: Boolean = false,
     val isOfficial: Boolean = true,
     val candidates: List<Pair<String, String>> = BANGUMI_API_CANDIDATES,
+    val loggedIn: Boolean = false,
+    val tokenNotForwarded: Boolean = false,
+    val oauthViaRelay: Boolean = true,
 )
 
 /**
  * 经核验可代理 Bangumi `/v0/` 的社区反代候选。
- * 仅作为用户**主动选择**项，非默认；不保证长期稳定性。
+ * 仅作为用户**主动选择**项，非默认；不保证长期稳定性。之前选过、现在不在列表里的地址按自定义地址保留。
  */
 val BANGUMI_API_CANDIDATES: List<Pair<String, String>> = listOf(
     "bgmapi.anibt.net" to "https://bgmapi.anibt.net/",
-    "api.bangumi.one" to "https://api.bangumi.one/",
 )

@@ -139,6 +139,11 @@ sealed interface AppDestination {
         override val route: String = "background_tasks"
     }
 
+    /** 网络状况：公共资料、Staff、短评、登录、个人同步、其它评分源分项检测（设置 → 数据 → 网络状况）。 */
+    data object NetworkStatus : AppDestination {
+        override val route: String = "network_status"
+    }
+
     /** 关于页。 */
     data object About : AppDestination {
         override val route: String = "about"

@@ -15,6 +15,14 @@ class AppErrorException(val error: AppError) : Exception(error.cause)
 fun AppError.asException(): AppErrorException = AppErrorException(this)
 
 /**
+ * 自带明确 [AppError] 的异常。网络拦截器里只能抛 `IOException`，但有些失败原因是确定的（例如按设置不发出的请求），
+ * 实现这个接口后 [toAppError] 直接用它带的错误，不会被归成一般的「网络连不上」。
+ */
+interface CarriesAppError {
+    val appError: AppError
+}
+
+/**
  * 将任意 [Throwable] 映射为领域 [AppError]。
  *
  * - 已包装的 [AppErrorException] 原样还原其 [AppError]；
@@ -25,6 +33,7 @@ fun AppError.asException(): AppErrorException = AppErrorException(this)
  */
 fun Throwable.toAppError(): AppError = when (this) {
     is AppErrorException -> error
+    is CarriesAppError -> appError
     is SocketTimeoutException -> AppError.Network(cause = "请求超时")
     is UnknownHostException -> AppError.Network(cause = "无法连接到服务器，请检查网络")
     is IOException -> AppError.Network()

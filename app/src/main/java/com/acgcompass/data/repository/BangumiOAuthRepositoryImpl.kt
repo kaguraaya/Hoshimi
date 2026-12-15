@@ -7,7 +7,9 @@ import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SecretBundle
 import com.acgcompass.data.credential.SourceId
+import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
+import com.acgcompass.data.datastore.bangumiTokenRoute
 import com.acgcompass.data.remote.bangumi.BangumiOAuthClient
 import com.acgcompass.data.remote.bangumi.BangumiRemoteDataSource
 import com.acgcompass.data.remote.bangumi.BangumiTokenResponseDto
@@ -15,6 +17,7 @@ import com.acgcompass.domain.auth.BangumiAuthorization
 import com.acgcompass.domain.auth.BangumiOAuthRepository
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.first
 
 @Singleton
 class BangumiOAuthRepositoryImpl @Inject constructor(
@@ -36,7 +39,12 @@ class BangumiOAuthRepositoryImpl @Inject constructor(
             is AppResult.Success -> runCatchingApp {
                 persistToken(result.data)
                 settingsDataStore.setBangumiEnabled(true)
-                fetchAndStoreUsername()
+                // 第三方反代、没同意转发或它不转发：登录凭据照常保存，只是先不读账号信息，并告诉用户个人同步为什么暂停。
+                when (settingsDataStore.settings.first().bangumiTokenRoute()) {
+                    BangumiTokenRoute.OFFICIAL, BangumiTokenRoute.PROXY_CONSENTED -> fetchAndStoreUsername()
+                    BangumiTokenRoute.NOT_CONSENTED -> settingsDataStore.setBangumiAuthNotice(LOGGED_IN_BUT_WITHHELD)
+                    BangumiTokenRoute.NOT_FORWARDED -> settingsDataStore.setBangumiAuthNotice(LOGGED_IN_NOT_FORWARDED)
+                }
             }
         }
 
@@ -69,5 +77,9 @@ class BangumiOAuthRepositoryImpl @Inject constructor(
 
     private companion object {
         const val MILLIS_PER_SECOND = 1_000L
+        const val LOGGED_IN_BUT_WITHHELD = "已登录 Bangumi。现在用的是第三方反代，登录凭据默认不发给它，" +
+            "所以收藏同步先暂停：可以切回官方地址，或在「Bangumi API 地址」里同意转发。"
+        const val LOGGED_IN_NOT_FORWARDED = "已登录 Bangumi。现在用的社区 API 不会把登录凭据转给 Bangumi，" +
+            "所以收藏同步先暂停；能直连官方地址时切回官方即可同步。搜索、评分、口味画像和推荐都不受影响。"
     }
 }

@@ -9,9 +9,11 @@ import com.acgcompass.data.credential.CredentialStatus
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SecretBundle
 import com.acgcompass.data.credential.SourceId
+import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.SettingsState
 import com.acgcompass.data.datastore.ThemeMode
+import com.acgcompass.data.datastore.bangumiTokenRoute
 import com.acgcompass.domain.connectivity.ConnectionTarget
 import com.acgcompass.domain.connectivity.ConnectionTester
 import com.acgcompass.domain.model.ThemePreset
@@ -165,7 +167,8 @@ class SettingsViewModel @Inject constructor(
                         tasteMatchBranch = settings.tasteMatchBranch,
                     ),
                     saveNoticeVisible = notice,
-                    bangumiApi = buildBangumiApiState(settings, local),
+                    bangumiApi = buildBangumiApiState(settings, local)
+                        .copy(loggedIn = statusMap[SourceId.BANGUMI]?.configured == true),
                     autoSyncIntervalMinutes = settings.autoSyncIntervalMinutes,
                     themeMode = settings.themeMode,
                     dynamicColor = settings.dynamicColor,
@@ -452,6 +455,8 @@ class SettingsViewModel @Inject constructor(
             customDraft = local.bangumiCustomDraft,
             consent = settings.bangumiNonOfficialTokenConsent,
             isOfficial = official,
+            tokenNotForwarded = settings.bangumiTokenRoute() == BangumiTokenRoute.NOT_FORWARDED,
+            oauthViaRelay = settings.bangumiOAuthViaRelay,
         )
     }
 
@@ -481,6 +486,11 @@ class SettingsViewModel @Inject constructor(
             settingsDataStore.setBangumiApiBaseUrl(draft)
             _dataOpMessage.value = "已保存自定义 Bangumi API 地址"
         }
+    }
+
+    /** 一键登录是否经登录中转服务。 */
+    fun onBangumiOAuthRelayChange(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setBangumiOAuthViaRelay(enabled) }
     }
 
     /** 确认或取消「非官方 API + 个人 Token」隐私风险。 */

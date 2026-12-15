@@ -34,10 +34,28 @@ class BangumiOAuthClient @Inject constructor(
     @Named("bangumiDefaultClientId") private val defaultClientId: String,
     @Named("bangumiDefaultClientSecret") private val defaultClientSecret: String,
     @Named("bangumiOAuthProxyBaseUrl") private val oauthProxyBaseUrl: String,
+    private val relaySwitch: BangumiOAuthRelaySwitch,
 ) {
 
+    /** 一键登录现在能不能用：有 App ID，并且（中转服务可用且用户允许）或者构建带了密钥。 */
     fun isAvailable(): Boolean =
-        defaultClientId.isNotBlank() && (proxyUrl() != null || defaultClientSecret.isNotBlank())
+        defaultClientId.isNotBlank() && (proxyUrl(relaySwitch.enabled()) != null || defaultClientSecret.isNotBlank())
+
+    /** 构建里配置的登录中转服务地址（HTTPS 才算）；用户是否允许使用另看 [BangumiOAuthRelaySwitch]。 */
+    private val configuredRelay: HttpUrl? = oauthProxyBaseUrl.trim().takeIf(String::isNotEmpty)
+        ?.toHttpUrlOrNull()
+        ?.takeIf { it.isHttps }
+        ?.let { parsed ->
+            val path = parsed.encodedPath.trimEnd('/')
+            if (path.isEmpty() || path == "/") parsed.newBuilder().addPathSegment("oauth").build() else parsed
+        }
+
+    /** 构建里配置了登录中转服务。 */
+    val relayConfigured: Boolean get() = configuredRelay != null
+
+    /** 续期能不能做：和 [isAvailable] 一样按用户当前的选择判断，不能做时调用方直接跳过，不当成凭据失效。 */
+    suspend fun canRefresh(): Boolean =
+        defaultClientId.isNotBlank() && (proxyUrl(relaySwitch.current()) != null || defaultClientSecret.isNotBlank())
 
     /** 一次授权请求的非敏感产物：授权 URL + 防 CSRF `state`（调用方在回调时校验）。 */
     data class AuthorizationRequest(
@@ -54,7 +72,14 @@ class BangumiOAuthClient @Inject constructor(
      */
     suspend fun buildAuthorizeUrl(state: String): AppResult<AuthorizationRequest> = runCatchingApp {
         val clientId = requireClientId()
-        val url = (proxyUrl() ?: NetworkConstants.BANGUMI_OAUTH_BASE_URL.toHttpUrl()).newBuilder()
+        val relay = proxyUrl(relaySwitch.current())
+        if (relay == null && defaultClientSecret.isBlank()) {
+            throw AppError.Unauthorized(
+                cause = "一键登录没有经登录中转服务，这个安装包里也不带登录用的应用密钥，所以用不了",
+                nextStep = "在「设置 → 数据源 → Bangumi」打开「经登录中转服务登录」，或改用手动填 Token",
+            ).asException()
+        }
+        val url = (relay ?: NetworkConstants.BANGUMI_OAUTH_BASE_URL.toHttpUrl()).newBuilder()
             .addPathSegment("authorize")
             .addQueryParameter("client_id", clientId)
             .addQueryParameter("response_type", "code")
@@ -67,10 +92,11 @@ class BangumiOAuthClient @Inject constructor(
 
     /** 用授权码换取 token（`grant_type=authorization_code`）。 */
     suspend fun exchangeCode(code: String, state: String): AppResult<BangumiTokenResponseDto> = runCatchingApp {
+        val relayOn = relaySwitch.current()
         oauthApi.exchangeCode(
-            endpoint = tokenEndpoint(),
+            endpoint = tokenEndpoint(relayOn),
             clientId = requireClientId(),
-            clientSecret = configuredClientSecret(),
+            clientSecret = configuredClientSecret(relayOn),
             code = code,
             redirectUri = NetworkConstants.BANGUMI_OAUTH_REDIRECT_URI,
             state = state,
@@ -79,10 +105,11 @@ class BangumiOAuthClient @Inject constructor(
 
     /** 用 Refresh Token 续期 Access Token（`grant_type=refresh_token`）。 */
     suspend fun refreshToken(refreshToken: String): AppResult<BangumiTokenResponseDto> = runCatchingApp {
+        val relayOn = relaySwitch.current()
         oauthApi.refreshToken(
-            endpoint = tokenEndpoint(),
+            endpoint = tokenEndpoint(relayOn),
             clientId = requireClientId(),
-            clientSecret = configuredClientSecret(),
+            clientSecret = configuredClientSecret(relayOn),
             refreshToken = refreshToken,
             redirectUri = NetworkConstants.BANGUMI_OAUTH_REDIRECT_URI,
         ).tokenOrThrow()
@@ -94,38 +121,29 @@ class BangumiOAuthClient @Inject constructor(
             ?: throw AppError.Unauthorized(cause = "此构建未启用 Bangumi 一键登录").asException()
     }
 
-    private fun configuredClientSecret(): String? {
-        if (proxyUrl() != null) return null
+    private fun configuredClientSecret(relayOn: Boolean): String? {
+        if (proxyUrl(relayOn) != null) return null
         return defaultClientSecret.takeIf { it.isNotBlank() }
             ?: throw AppError.Unauthorized(cause = "此构建未启用 Bangumi 一键登录").asException()
     }
 
-    internal fun tokenEndpoint(): String {
-        val base = proxyUrl() ?: NetworkConstants.BANGUMI_OAUTH_BASE_URL.toHttpUrl()
+    /** 授权页和令牌是否经登录中转服务（构建时配置、用户允许），而不是直接访问 bangumi.tv。 */
+    fun usesProxy(): Boolean = proxyUrl(relaySwitch.enabled()) != null
+
+    internal fun tokenEndpoint(relayOn: Boolean = true): String {
+        val base = proxyUrl(relayOn) ?: NetworkConstants.BANGUMI_OAUTH_BASE_URL.toHttpUrl()
         return base.newBuilder().addPathSegment("access_token").build().toString()
     }
 
-    private fun proxyUrl(): HttpUrl? {
-        val parsed = oauthProxyBaseUrl.trim().takeIf(String::isNotEmpty)
-            ?.toHttpUrlOrNull()
-            ?.takeIf { it.isHttps }
-            ?: return null
-        val path = parsed.encodedPath.trimEnd('/')
-        return if (path.isEmpty() || path == "/") {
-            parsed.newBuilder().addPathSegment("oauth").build()
-        } else {
-            parsed
-        }
-    }
+    private fun proxyUrl(relayOn: Boolean): HttpUrl? = configuredRelay?.takeIf { relayOn }
+}
 
-    /**
-     * 解析令牌响应：非 2xx 经 [HttpErrorMapper.mapStatusCode] 抛出领域错误（如 `400` 参数错误 /
-     * `401` 凭据无效）；2xx 但缺 `access_token` 抛出 [AppError.FieldMissing]。
-     */
-    private fun Response<BangumiTokenResponseDto>.tokenOrThrow(): BangumiTokenResponseDto {
-        if (!isSuccessful) throw HttpErrorMapper.mapStatusCode(code()).asException()
-        val body = body() ?: throw AppError.FieldMissing().asException()
-        if (body.accessToken.isNullOrBlank()) throw AppError.FieldMissing().asException()
-        return body
-    }
+/**
+ * 解析令牌响应：非 2xx 经 [HttpErrorMapper.mapStatusCode] 抛出领域错误（如 `400` 参数错误 /
+ * `401` 凭据无效）；2xx 但缺 `access_token` 抛出 [AppError.FieldMissing]。
+ */
+private fun Response<BangumiTokenResponseDto>.tokenOrThrow(): BangumiTokenResponseDto {
+    val token = body()?.takeIf { isSuccessful && !it.accessToken.isNullOrBlank() }
+    val error = if (isSuccessful) AppError.FieldMissing() else HttpErrorMapper.mapStatusCode(code())
+    return token ?: throw error.asException()
 }

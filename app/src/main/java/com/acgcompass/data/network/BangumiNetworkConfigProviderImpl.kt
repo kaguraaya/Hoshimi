@@ -2,8 +2,10 @@ package com.acgcompass.data.network
 
 import com.acgcompass.core.network.BangumiNetworkConfig
 import com.acgcompass.core.network.BangumiNetworkConfigProvider
+import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.SettingsState
+import com.acgcompass.data.datastore.bangumiTokenRoute
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
@@ -19,6 +21,7 @@ class BangumiNetworkConfigProviderImpl @Inject constructor(
             baseUrl = baseUrl,
             official = settings.isBangumiOfficialApi,
             allowTokenOnNonOfficial = settings.bangumiNonOfficialTokenConsent,
+            tokenNotForwarded = settings.bangumiTokenRoute() == BangumiTokenRoute.NOT_FORWARDED,
         )
     }
 }

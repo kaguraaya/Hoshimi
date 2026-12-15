@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Application entry point.
@@ -99,6 +100,20 @@ class AcgCompassApplication : Application(), Configuration.Provider, ImageLoader
 
     @Inject lateinit var trashRepository: Lazy<com.acgcompass.domain.repository.TrashRepository>
 
+    @Inject lateinit var networkActivityRecorder: Lazy<com.acgcompass.core.network.NetworkActivityRecorder>
+
+    @Inject lateinit var bangumiNetworkConfig: Lazy<com.acgcompass.core.network.BangumiNetworkConfigProvider>
+
+    @Inject lateinit var coverRepairQueue: Lazy<com.acgcompass.data.repository.CoverRepairQueue>
+
+    /** Coil 的磁盘缓存；封面尺寸拦截器要先查原图是否已经下载过。 */
+    private val imageDiskCache: DiskCache by lazy {
+        DiskCache.Builder()
+            .directory(cacheDir.resolve("image_cache"))
+            .maxSizeBytes(MAX_MANAGED_IMAGE_CACHE_BYTES)
+            .build()
+    }
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + AppExceptionHandler)
 
     override val workManagerConfiguration: Configuration
@@ -108,7 +123,33 @@ class AcgCompassApplication : Application(), Configuration.Provider, ImageLoader
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         // 图片不走接口的限流/鉴权拦截器，但共用 IPv4 优先解析与更宽的读超时（VNDB 图片站是双栈单点）。
-        .okHttpClient { HttpClientFactory.build(timeouts = HttpTimeouts.IMAGE) }
+        // 图片请求只计入网络统计（按「封面图片」），不影响网络状况页各项的状态。
+        .okHttpClient {
+            HttpClientFactory.build(
+                timeouts = HttpTimeouts.IMAGE,
+                interceptors = listOf(
+                    com.acgcompass.core.network.NetworkActivityInterceptor(
+                        recorder = networkActivityRecorder.get(),
+                        capabilityOverride = com.acgcompass.core.network.NetworkCapability.IMAGES,
+                        countAll = true,
+                    ),
+                ),
+            )
+        }
+        .components {
+            add(
+                BangumiCoverSizeInterceptor(
+                    diskCache = { imageDiskCache },
+                    imageHost = {
+                        runCatchingCancellable {
+                            val base = bangumiNetworkConfig.get().get().baseUrl
+                            com.acgcompass.core.network.bangumiImageHostFor(base.toHttpUrlOrNull()?.host)
+                        }.getOrNull()
+                    },
+                    onAllFailed = { url -> coverRepairQueue.get().onCoverFailed(url) },
+                ),
+            )
+        }
         .memoryCachePolicy(CachePolicy.ENABLED)
         .diskCachePolicy(CachePolicy.ENABLED)
         .crossfade(true)
@@ -146,12 +187,7 @@ class AcgCompassApplication : Application(), Configuration.Provider, ImageLoader
                 .maxSizePercent(0.25)
                 .build()
         }
-        .diskCache {
-            DiskCache.Builder()
-                .directory(cacheDir.resolve("image_cache"))
-                .maxSizeBytes(MAX_MANAGED_IMAGE_CACHE_BYTES)
-                .build()
-        }
+        .diskCache { imageDiskCache }
         .build()
 
     override fun onCreate() {

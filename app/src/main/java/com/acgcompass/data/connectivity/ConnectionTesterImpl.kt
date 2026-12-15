@@ -7,7 +7,9 @@ import com.acgcompass.core.common.runCatchingApp
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SourceId
+import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
+import com.acgcompass.data.datastore.bangumiTokenRoute
 import com.acgcompass.data.remote.ai.AiProviderRegistry
 import com.acgcompass.data.remote.ai.AiProviderSelector
 import com.acgcompass.data.remote.ai.AiRequest
@@ -145,7 +147,7 @@ class ConnectionTesterImpl @Inject constructor(
             )
             is AppResult.Success -> {
                 lines += "✓ 地址可访问，公共搜索可用"
-                testBangumiPersonal(configured, official, settings?.bangumiNonOfficialTokenConsent, lines, docUrl)
+                testBangumiPersonal(configured, settings?.bangumiTokenRoute(), lines, docUrl)
             }
         }
     }
@@ -165,14 +167,15 @@ class ConnectionTesterImpl @Inject constructor(
 
     private suspend fun testBangumiPersonal(
         configured: Boolean,
-        official: Boolean,
-        tokenConsent: Boolean?,
+        route: BangumiTokenRoute?,
         lines: MutableList<String>,
         docUrl: String?,
     ): ConnectionTestResult {
         when {
             !configured -> lines += "· 个人同步未配置（未填 Token）"
-            !official && tokenConsent != true ->
+            route == BangumiTokenRoute.NOT_FORWARDED ->
+                lines += "· 这个地址不会把登录凭据转给 Bangumi，个人同步经它用不了（只测了公共搜索）。"
+            route == null || route == BangumiTokenRoute.NOT_CONSENTED ->
                 lines += "· 非官方地址未确认 Token 风险：个人 Token 不会发送（仅公共搜索）。如需个人同步请在下方确认。"
             else -> appendBangumiPersonalProbe(lines)
         }

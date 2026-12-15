@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -23,13 +21,16 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.core.network.NetworkOutcome
 import com.acgcompass.core.ui.AcgTopBarHeight
 import com.acgcompass.core.ui.topBarScrim
 import com.acgcompass.core.ui.transparentTopBarColors
@@ -70,12 +72,26 @@ fun BangumiOAuthRoute(onBack: () -> Unit, viewModel: BangumiOAuthViewModel = hil
         state = state,
         onBack = onBack,
         onRetry = viewModel::start,
-        isRedirect = viewModel::isRedirect,
-        isAllowedNavigation = viewModel::isAllowedNavigation,
-        onBlockedNavigation = viewModel::onBlockedNavigation,
-        onRedirect = viewModel::onRedirect,
+        page = OAuthPageCallbacks(
+            isRedirect = viewModel::isRedirect,
+            isAllowedNavigation = viewModel::isAllowedNavigation,
+            onBlockedNavigation = viewModel::onBlockedNavigation,
+            onRedirect = viewModel::onRedirect,
+            onPageRequest = viewModel::onPageRequest,
+            onPageResult = viewModel::onPageResult,
+        ),
     )
 }
+
+/** 应用内浏览器里的登录页要用的回调：拦截回跳地址、限制可去的页面、记录页面请求和加载结果。 */
+internal data class OAuthPageCallbacks(
+    val isRedirect: (String) -> Boolean,
+    val isAllowedNavigation: (String) -> Boolean,
+    val onBlockedNavigation: () -> Unit,
+    val onRedirect: (String) -> Unit,
+    val onPageRequest: (String) -> Unit,
+    val onPageResult: (String, NetworkOutcome, Int?) -> Unit,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,10 +99,7 @@ private fun BangumiOAuthScreen(
     state: BangumiOAuthUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    isRedirect: (String) -> Boolean,
-    isAllowedNavigation: (String) -> Boolean,
-    onBlockedNavigation: () -> Unit,
-    onRedirect: (String) -> Unit,
+    page: OAuthPageCallbacks,
 ) {
     Scaffold(
         topBar = {
@@ -128,15 +141,15 @@ private fun BangumiOAuthScreen(
                         onBack = onBack,
                     )
 
-                is BangumiOAuthUiState.Authorizing ->
+                // 换账号会生成新的授权地址：按地址重建浏览器，旧的随之销毁。
+                is BangumiOAuthUiState.Authorizing -> key(state.authorizeUrl) {
                     OAuthWebView(
                         authorizeUrl = state.authorizeUrl,
-                        isRedirect = isRedirect,
-                        isAllowedNavigation = isAllowedNavigation,
-                        onBlockedNavigation = onBlockedNavigation,
-                        onRedirect = onRedirect,
+                        page = page,
                         onSwitchAccount = onRetry,
+                        onSkipLogin = onBack,
                     )
+                }
             }
         }
     }
@@ -146,89 +159,137 @@ private fun BangumiOAuthScreen(
 @Composable
 private fun OAuthWebView(
     authorizeUrl: String,
-    isRedirect: (String) -> Boolean,
-    isAllowedNavigation: (String) -> Boolean,
-    onBlockedNavigation: () -> Unit,
-    onRedirect: (String) -> Unit,
+    page: OAuthPageCallbacks,
     onSwitchAccount: () -> Unit,
+    onSkipLogin: () -> Unit,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // 主页面加载失败的原因；非空时盖一层说明，给出「重试」和「先不登录」。
+    var pageError by remember { mutableStateOf<String?>(null) }
+    // 自动重试时的一行提示。
+    var pageNotice by remember { mutableStateOf<String?>(null) }
+    // 过了几秒登录页还没出来：提示可以等、刷新或换网络。
+    var pageSlow by remember { mutableStateOf(false) }
+    val client = remember(authorizeUrl) {
+        OAuthLoginPageClient(
+            authorizeUrl = authorizeUrl,
+            page = page,
+            onError = { pageError = it },
+            onNotice = { pageNotice = it },
+            onSlow = { pageSlow = it },
+        )
+    }
 
     DisposableEffect(Unit) {
         onDispose {
-            webView?.apply {
-                stopLoading()
-                webViewClient = WebViewClient()
-                loadUrl("about:blank")
-                clearHistory()
-                removeAllViews()
-                destroy()
-            }
+            client.dispose()
+            webView?.releaseLoginPage()
             webView = null
         }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        FilledTonalButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            onClick = {
-                WebStorage.getInstance().deleteAllData()
-                CookieManager.getInstance().removeAllCookies {
-                    CookieManager.getInstance().flush()
-                    onSwitchAccount()
-                }
-            },
-        ) {
-            Text("切换账号")
-        }
+        SwitchAccountButton(onSwitchAccount)
+        pageNotice?.let { LoginPageNotice(it) }
 
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            factory = { context ->
-                WebView(context).apply {
-                    webView = this
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.setSupportMultipleWindows(false)
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    settings.safeBrowsingEnabled = true
-                    val currentWebView = this
-                    CookieManager.getInstance().apply {
-                        setAcceptCookie(true)
-                        setAcceptThirdPartyCookies(currentWebView, false)
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context ->
+                    WebView(context).apply {
+                        webView = this
+                        configureForLogin()
+                        webViewClient = client
+                        client.open(this)
                     }
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                            val url = request?.url?.toString()
-                            return when {
-                                request?.isForMainFrame == false -> false
-                                url == null -> true
-                                isRedirect(url) -> {
-                                    onRedirect(url)
-                                    true
-                                }
-                                !isAllowedNavigation(url) -> {
-                                    onBlockedNavigation()
-                                    true
-                                }
-                                else -> false
-                            }
-                        }
-                    }
-                    loadUrl(authorizeUrl)
-                }
-            },
-            update = { current ->
-                if (current.url.isNullOrBlank() || current.url == "about:blank") current.loadUrl(authorizeUrl)
-            },
-        )
+                },
+            )
+            if (pageSlow && pageError == null) {
+                SlowLoginHint(
+                    onRefresh = { webView?.let { client.open(it, byUser = true) } },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+            pageError?.let { message ->
+                LoginPageError(
+                    message = message,
+                    onRetry = { webView?.let { client.open(it, byUser = true) } ?: onSwitchAccount() },
+                    onSkipLogin = onSkipLogin,
+                )
+            }
+        }
+    }
+}
+
+/** 离开登录页时停掉并销毁浏览器，不留下登录页的历史。 */
+private fun WebView.releaseLoginPage() {
+    stopLoading()
+    webViewClient = WebViewClient()
+    loadUrl("about:blank")
+    clearHistory()
+    removeAllViews()
+    destroy()
+}
+
+/** 清掉登录页的 Cookie 和网页存储，重新打开授权页，用来换一个 Bangumi 账号登录。 */
+@Composable
+private fun SwitchAccountButton(onSwitchAccount: () -> Unit) {
+    FilledTonalButton(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        onClick = {
+            WebStorage.getInstance().deleteAllData()
+            CookieManager.getInstance().removeAllCookies {
+                CookieManager.getInstance().flush()
+                onSwitchAccount()
+            }
+        },
+    ) {
+        Text("切换账号")
+    }
+}
+
+/** 自动重试时顶部的一行提示。 */
+@Composable
+private fun LoginPageNotice(notice: String) {
+    Text(
+        text = notice,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+}
+
+/** 登录页迟迟没出来时盖在底部的提示：可以等、刷新或换网络。 */
+@Composable
+private fun SlowLoginHint(onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(12.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(LOGIN_PAGE_SLOW_TEXT, style = MaterialTheme.typography.bodyMedium)
+            FilledTonalButton(onClick = onRefresh) { Text("刷新") }
+        }
+    }
+}
+
+/** 登录页打不开时的说明：哪里连不上、不登录也能用什么、以后怎么再登录。 */
+@Composable
+private fun LoginPageError(message: String, onRetry: () -> Unit, onSkipLogin: () -> Unit) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
+            Text(text = message, textAlign = TextAlign.Center)
+            Button(onClick = onRetry) { Text("重试") }
+            FilledTonalButton(onClick = onSkipLogin) { Text("先不登录") }
+        }
     }
 }
 

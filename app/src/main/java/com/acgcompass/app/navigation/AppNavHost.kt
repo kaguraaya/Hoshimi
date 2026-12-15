@@ -404,6 +404,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
             onClearCache = { navController.navigateOnce(AppDestination.CacheManagement.route) },
             onOpenCacheManagement = { navController.navigateOnce(AppDestination.CacheManagement.route) },
             onOpenBackgroundTasks = { navController.navigateOnce(AppDestination.BackgroundTasks.route) },
+            onOpenNetworkStatus = { navController.navigateOnce(AppDestination.NetworkStatus.route) },
             onOpenSource = { sourceKey ->
                 navController.navigateOnce(settingsSourceRoute(sourceKey))
             },
@@ -427,7 +428,11 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
             onOpenCacheManagement = { navController.navigateOnce(AppDestination.CacheManagement.route) },
             onOpenDataSafety = { navController.navigateOnce(AppDestination.DataSafety.route) },
             onOpenRecommendPreferences = { navController.navigateOnce(AppDestination.RecommendPreferences.route) },
+            onOpenNetworkStatus = { navController.navigateOnce(AppDestination.NetworkStatus.route) },
         )
+    }
+    composable(AppDestination.NetworkStatus.route) {
+        com.acgcompass.feature.network.NetworkStatusRoute(onBack = { navController.popBackOnce() })
     }
     composable(AppDestination.RecommendPreferences.route) {
         com.acgcompass.feature.settings.RecommendPreferencesRoute(onBack = { navController.popBackOnce() })

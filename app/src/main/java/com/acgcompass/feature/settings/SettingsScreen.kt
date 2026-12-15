@@ -88,6 +88,7 @@ data class SettingsActions(
     val onBangumiCustomUrlChange: (String) -> Unit = {},
     val onSaveBangumiCustomUrl: () -> Unit = {},
     val onBangumiConsentChange: (Boolean) -> Unit = {},
+    val onBangumiOAuthRelayChange: (Boolean) -> Unit = {},
     // 用 Bangumi OAuth 登录（导航到 WebView 授权页）
     val onBangumiLogin: () -> Unit = {},
     // 自动同步间隔（分钟，0=关闭）
@@ -105,6 +106,7 @@ data class SettingsActions(
     val onOpenDataSafety: () -> Unit = {},
     val onOpenBackgroundTasks: () -> Unit = {},
     val onOpenRecommendPreferences: () -> Unit = {},
+    val onOpenNetworkStatus: () -> Unit = {},
 )
 
 /**
@@ -126,6 +128,7 @@ fun SettingsScreen(
     onOpenSource: (String) -> Unit = {},
     expandPrivacy: Boolean = false,
     onOpenBackgroundTasks: () -> Unit = {},
+    onOpenNetworkStatus: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // 从「隐私与数据管理」深链进入时自动展开隐私区（兼容旧深链；新结构隐私为独立二级页）。
@@ -140,6 +143,7 @@ fun SettingsScreen(
         onClearCache = onClearCache,
         onOpenCacheManagement = onOpenCacheManagement,
         onOpenBackgroundTasks = onOpenBackgroundTasks,
+        onOpenNetworkStatus = onOpenNetworkStatus,
     )
     SettingsScreenContent(
         state = state,
@@ -174,6 +178,7 @@ fun SettingsSourceScreen(
     onOpenCacheManagement: () -> Unit = {},
     onOpenDataSafety: () -> Unit = {},
     onOpenRecommendPreferences: () -> Unit = {},
+    onOpenNetworkStatus: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val actions = rememberSettingsActions(
@@ -186,6 +191,7 @@ fun SettingsSourceScreen(
         onOpenDataSafety = onOpenDataSafety,
         onBangumiLogin = onBangumiLogin,
         onOpenRecommendPreferences = onOpenRecommendPreferences,
+        onOpenNetworkStatus = onOpenNetworkStatus,
     )
 
     // 「凭据仅保存在本机」提示：与主页面一致。
@@ -236,6 +242,7 @@ internal fun rememberSettingsActions(
     onBangumiLogin: () -> Unit = {},
     onOpenBackgroundTasks: () -> Unit = {},
     onOpenRecommendPreferences: () -> Unit = {},
+    onOpenNetworkStatus: () -> Unit = {},
 ): SettingsActions {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -337,6 +344,7 @@ internal fun rememberSettingsActions(
             onOpenDataSafety,
             onOpenBackgroundTasks,
             onOpenRecommendPreferences,
+            onOpenNetworkStatus,
         ) {
             SettingsActions(
                 onNavigateBack = onNavigateBack,
@@ -385,6 +393,7 @@ internal fun rememberSettingsActions(
                 onBangumiCustomUrlChange = viewModel::onBangumiCustomUrlChange,
                 onSaveBangumiCustomUrl = viewModel::onSaveBangumiCustomUrl,
                 onBangumiConsentChange = viewModel::onBangumiConsentChange,
+                onBangumiOAuthRelayChange = viewModel::onBangumiOAuthRelayChange,
                 onBangumiLogin = onBangumiLogin,
                 onSetAutoSyncInterval = viewModel::onSetAutoSyncInterval,
                 onSetRecommendMinScore = viewModel::onSetRecommendMinScore,
@@ -399,6 +408,7 @@ internal fun rememberSettingsActions(
                 onOpenDataSafety = onOpenDataSafety,
                 onOpenBackgroundTasks = onOpenBackgroundTasks,
                 onOpenRecommendPreferences = onOpenRecommendPreferences,
+                onOpenNetworkStatus = onOpenNetworkStatus,
             )
         }
     return actions
@@ -579,12 +589,25 @@ internal fun LazyListScope.preferenceAndDataItems(
             onClick = actions.onOpenCacheManagement,
         )
     }
+    tasksAndNetworkItems(actions)
+}
+
+/** 「后台任务」和「网络状况」两个入口。 */
+private fun LazyListScope.tasksAndNetworkItems(actions: SettingsActions) {
     item(key = "background_tasks") {
         SettingsSummaryRow(
             title = "后台任务",
             statusText = "同步、推送、补资料、补评分、自动备份的运行情况和失败原因",
             lastTestedAtText = null,
             onClick = actions.onOpenBackgroundTasks,
+        )
+    }
+    item(key = "network_status") {
+        SettingsSummaryRow(
+            title = "网络状况",
+            statusText = "作品资料、Staff、短评、登录、个人同步、其它评分源分别能不能连上",
+            lastTestedAtText = null,
+            onClick = actions.onOpenNetworkStatus,
         )
     }
 }
@@ -713,7 +736,11 @@ internal fun SettingsSourceDetail(
                     }
                     if (card.sourceId == SourceId.BANGUMI) {
                         item(key = "bangumi_oauth_login") {
-                            BangumiOAuthLoginCard(onLogin = actions.onBangumiLogin)
+                            BangumiOAuthLoginCard(
+                                viaRelay = data.bangumiApi.oauthViaRelay,
+                                onLogin = actions.onBangumiLogin,
+                                onRelayChange = actions.onBangumiOAuthRelayChange,
+                            )
                         }
                         item(key = "bangumi_api") {
                             BangumiApiConfigCard(state = data.bangumiApi, actions = actions)

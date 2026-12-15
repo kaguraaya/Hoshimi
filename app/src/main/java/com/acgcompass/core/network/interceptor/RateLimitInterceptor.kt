@@ -5,6 +5,7 @@ import com.acgcompass.core.network.NetworkSource
 import com.acgcompass.core.network.RateLimitPolicy
 import com.acgcompass.core.network.RateLimiter
 import com.acgcompass.core.network.RequestPriority
+import com.acgcompass.core.network.callMetrics
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.locks.ReentrantLock
@@ -228,9 +229,14 @@ class RateLimitInterceptor(
         return if (sourceId == null || state == null) {
             chain.proceed(request)
         } else {
+            val waitStarted = System.nanoTime()
             state.acquire(request.requestPriority()).use {
+                // 排队等限速额度的时间记到请求上，网络状况统计用来区分「排队慢」和「网络慢」。
+                request.callMetrics()?.let { it.queueWaitMs += (System.nanoTime() - waitStarted) / NANOS_PER_MILLI }
                 chain.proceed(request).also { response -> registry.recordResponse(sourceId, response) }
             }
         }
     }
 }
+
+private const val NANOS_PER_MILLI = 1_000_000L

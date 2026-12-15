@@ -517,7 +517,24 @@ class SettingsDataStore @Inject constructor(
 
     /** 设置是否已确认「非官方 API + 个人 Token」隐私风险。 */
     suspend fun setBangumiNonOfficialTokenConsent(consented: Boolean) {
-        dataStore.edit { it[SettingsKeys.BANGUMI_NONOFFICIAL_TOKEN_CONSENT] = consented }
+        dataStore.edit { prefs ->
+            prefs[SettingsKeys.BANGUMI_NONOFFICIAL_TOKEN_CONSENT] = consented
+            // 重新同意转发时清掉「实测不转发」的记录，下次个人请求再测一次。
+            if (consented) prefs.remove(SettingsKeys.BANGUMI_TOKEN_IGNORED_HOST)
+        }
+    }
+
+    /** 记下实测不转发登录凭据的地址（只记最近一个）。 */
+    suspend fun setBangumiTokenIgnoredHost(host: String) {
+        dataStore.edit { it[SettingsKeys.BANGUMI_TOKEN_IGNORED_HOST] = host }
+    }
+
+    /** 一键登录是否经登录中转服务。 */
+    val bangumiOAuthViaRelay: Flow<Boolean> =
+        dataStore.data.map { it[SettingsKeys.BANGUMI_OAUTH_VIA_RELAY] ?: SettingsState.DEFAULT_BANGUMI_OAUTH_VIA_RELAY }
+
+    suspend fun setBangumiOAuthViaRelay(enabled: Boolean) {
+        dataStore.edit { it[SettingsKeys.BANGUMI_OAUTH_VIA_RELAY] = enabled }
     }
 
     /** 设置是否允许把短评发给 AI。 */

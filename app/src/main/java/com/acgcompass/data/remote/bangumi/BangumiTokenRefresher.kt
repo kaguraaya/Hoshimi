@@ -36,6 +36,8 @@ class BangumiTokenRefresher @Inject constructor(
     suspend fun refreshIfNeeded() = mutex.withLock {
         val secret = runCatchingCancellable { credentialStore.get(SourceId.BANGUMI) }.getOrNull() ?: return@withLock
         val refreshToken = secret.refreshToken?.takeIf { it.isNotBlank() } ?: return@withLock
+        // 用户关掉了登录中转服务、构建里又没有密钥：续期做不了，就先不续，不能当成凭据失效清掉登录。
+        if (!oauthClient.canRefresh()) return@withLock
         val expiresAt = secret.tokenExpiresAt
         val now = System.currentTimeMillis()
         // Bangumi OAuth access token 固定 7 天、无法申请更长时长，只能靠 refresh_token 续期。
@@ -58,17 +60,27 @@ class BangumiTokenRefresher @Inject constructor(
             )
             settingsDataStore.clearOAuthRefreshGate()
         } else if (result is AppResult.Failure) {
-            if (result.error is com.acgcompass.core.common.AppError.Unauthorized) {
-                credentialStore.clear(SourceId.BANGUMI)
-                settingsDataStore.clearBangumiUsername()
-                settingsDataStore.setBangumiAuthNotice("Bangumi 登录已失效，请重新授权")
-                settingsDataStore.clearOAuthRefreshGate()
-            } else {
-                val failures = (gate.failureCount + 1).coerceAtMost(MAX_FAILURE_COUNT)
-                val delay = (INITIAL_RETRY_DELAY_MS * (1L shl (failures - 1).coerceAtMost(MAX_BACKOFF_SHIFT)))
-                    .coerceAtMost(MAX_RETRY_DELAY_MS)
-                settingsDataStore.recordOAuthRefreshFailure(expiresAt, now + delay, failures)
-            }
+            onRefreshFailed(result.error, gate.failureCount, expiresAt, now)
+        }
+    }
+
+    /** 续期失败：登录服务明确说凭据无效才清掉登录；其它失败按退避表稍后再试。 */
+    private suspend fun onRefreshFailed(
+        error: com.acgcompass.core.common.AppError,
+        failureCount: Int,
+        expiresAt: Long?,
+        now: Long,
+    ) {
+        if (error is com.acgcompass.core.common.AppError.Unauthorized) {
+            credentialStore.clear(SourceId.BANGUMI)
+            settingsDataStore.clearBangumiUsername()
+            settingsDataStore.setBangumiAuthNotice("Bangumi 登录续期没有成功（登录服务说凭据无效），请重新登录")
+            settingsDataStore.clearOAuthRefreshGate()
+        } else {
+            val failures = (failureCount + 1).coerceAtMost(MAX_FAILURE_COUNT)
+            val delay = (INITIAL_RETRY_DELAY_MS * (1L shl (failures - 1).coerceAtMost(MAX_BACKOFF_SHIFT)))
+                .coerceAtMost(MAX_RETRY_DELAY_MS)
+            settingsDataStore.recordOAuthRefreshFailure(expiresAt, now + delay, failures)
         }
     }
 
