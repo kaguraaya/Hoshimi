@@ -94,7 +94,9 @@ class BangumiRemoteDataSource @Inject constructor(
      */
     suspend fun getSubjectComments(subjectId: Int, limit: Int = 20): AppResult<List<BangumiComment>> = runCatchingApp {
         val resp = nextApi.getSubjectComments(subjectId, limit = limit, offset = 0)
-        if (!resp.isSuccessful) return@runCatchingApp emptyList()
+        // 404：条目不存在或没有短评。其它非 2xx 是服务器或网络问题，要报失败，不能显示成「暂无短评」。
+        if (resp.code() == HTTP_NOT_FOUND) return@runCatchingApp emptyList()
+        if (!resp.isSuccessful) throw HttpErrorMapper.mapStatusCode(resp.code()).asException()
         resp.body()?.data.orEmpty()
             .mapNotNull { dto ->
                 val text = dto.comment.trim()
@@ -412,6 +414,8 @@ class BangumiRemoteDataSource @Inject constructor(
     }
 
     private companion object {
+        const val HTTP_NOT_FOUND = 404
+
         /** 同一条目的条目信息、人物、角色、关联作品，一分钟内复用上一次的结果。 */
         const val SHARED_RESULT_MILLIS = 60_000L
 

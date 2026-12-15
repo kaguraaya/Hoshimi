@@ -652,6 +652,7 @@ class DetailViewModel @Inject constructor(
                 bangumiLoad = ExtrasLoad.LOADING,
                 creditsFailed = data.creditsFailed,
                 commentsFailed = data.commentsFailed,
+                commentsCachedAt = data.commentsCachedAt,
                 failure = data.failure,
             )
         }

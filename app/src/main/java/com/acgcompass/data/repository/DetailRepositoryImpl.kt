@@ -200,6 +200,7 @@ class DetailRepositoryImpl @Inject constructor(
                 relations = creditData.relations,
                 comments = commentData.comments,
                 tags = baseData.tags,
+                commentsCachedAt = comments?.fetchedAt,
             )
         }
     }
@@ -225,6 +226,7 @@ class DetailRepositoryImpl @Inject constructor(
             relations = credits?.data?.relations ?: cached.relations,
             comments = comments?.comments ?: cached.comments,
             tags = base?.tags ?: cached.tags,
+            commentsCachedAt = if (comments != null) null else cached.commentsCachedAt,
         )
     }
 

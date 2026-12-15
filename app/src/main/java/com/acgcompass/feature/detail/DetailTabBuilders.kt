@@ -11,10 +11,11 @@ internal fun Work.toTabs(
     personal: PersonalUiModel,
     extras: DetailExtras = DetailExtras(),
     radar: SpoilerRadarResult? = null,
+    now: Long = System.currentTimeMillis(),
 ): List<DetailTabUiModel> = listOf(
     summaryTab(summary, extras.bangumiLoad),
     // 评论摘要 = 真实他人短评（next.bgm.tv/p1）+ 无剧透评价雷达折叠的口碑概览。
-    extrasTab("评论摘要", reviewSummaryWithComments(extras.comments, radar), extras, extras.commentsFailed),
+    commentsTab(extras, radar, now),
     extrasTab("角色 · Staff", extras.charactersStaffBody, extras, extras.creditsFailed),
     extrasTab("关联作品", extras.relationsBody, extras, extras.creditsFailed),
     // 移除重复的「观看路线」文字 Tab——结构化「观看路线（智能选择主线）」区块已单独展示可点击作品行。
@@ -86,9 +87,13 @@ internal fun reviewSummary(radar: SpoilerRadarResult?): String {
             ?.let { sections += "可能不适合：" + it.joinToString("、") }
     }
     if (sections.isEmpty()) return NO_DATA
-    // 标注来源，避免被误读为逐条原始评论。
-    val source = when (radar?.generator) {
-        AiGenerator.AI -> "（来源：AI 对评论 / 标签的无剧透分析）"
+    // 标注来源，避免被误读为逐条原始评论；这次没拿到短评时不写「根据短评」。
+    val usedReviews = radar?.summarySources.orEmpty().any {
+        it == com.acgcompass.domain.ai.RadarSummarySource.PUBLIC_REVIEWS
+    }
+    val source = when {
+        radar?.generator == AiGenerator.AI && usedReviews -> "（来源：AI 根据短评和标签做的无剧透分析）"
+        radar?.generator == AiGenerator.AI -> "（来源：AI 根据标签和评分做的无剧透分析，这次没有拿到短评）"
         else -> "（来源：本地规则汇总，基于社区标签与口碑信号）"
     }
     return sections.joinToString("\n\n") + "\n\n" + source
