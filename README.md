@@ -2,9 +2,9 @@
 
 <img src="docs/icon.svg" alt="Hoshimi app icon" width="120" height="120">
 
-# Hoshimi · 多源 ACG 口味罗盘
+# Hoshimi · 个人动画口味推荐与 ACG 作品资料助手
 
-**跨源聚合 · 口味匹配 · 预计评分 · 无剧透 AI 评价**
+**口味画像 · 预计评分 · 口味匹配度 · 跨源评分 · 无剧透评价**
 
 [![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)](#运行环境)
 [![Language](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)](#技术栈)
@@ -13,9 +13,10 @@
 
 </div>
 
-**Hoshimi**（星見）是一款 Android 上的 ACG（动画 / 视觉小说）发现与口味匹配应用。它以 Bangumi 为主数据源，
+**Hoshimi**（星見）是一款 Android 上的个人动画口味推荐与 ACG 作品资料应用。它以 Bangumi 为主数据源，
 同时聚合 AniList、MyAnimeList（经 Tenrai 或官方 API）与 VNDB 的评分，根据你自己的评分历史给出「口味匹配度」和「预计你会打几分」，
-并用这两个数字驱动推荐。
+并用这两个数字驱动推荐。口味模型只针对动画；游戏和视觉小说的资料、评分照常可用。
+不登录 Bangumi、不填 AI Key 也能从评分开始建立口味画像、看到推荐。
 
 > **English** — Hoshimi is an Android app for discovering anime and visual novels. It uses Bangumi as the primary source,
 > aggregates ratings from AniList, MyAnimeList (via Tenrai or the official API) and VNDB, and predicts how well an
@@ -45,10 +46,16 @@
 
 - **跨源聚合** — 同一作品在 Bangumi / AniList / MAL / VNDB 的条目按标题与媒介类型聚类，详情页并排展示各平台评分；
   「评分差异」页列出各平台分歧较大的作品。后台会自动补齐只有一个平台评分的作品（默认开启，可以在设置里关闭）。
-- **口味匹配度与预计评分** — 详情页给出这部作品和你口味的契合度（百分比）、预计你会打的分数和大概的区间，并列出主要依据和你评过的相近作品。
-  匹配度按「你大概会打几分」来读（82% ≈ 8 分），先看是不是你常看的那类作品；三个分支（常规 / 保守 / 激进）决定口碑占多少、
-  分数拉得多开，预计评分也跟着往中间收或两端放开，在「设置 → 推荐与口味」中切换。
-- **口味画像** — 汇总你的打分习惯、偏好与回避的题材、与大众的分歧；可选用 AI 把社区标签细分到更精确的维度。
+- **口味匹配度与预计评分** — 两个独立的数字：预计评分回答「你大概会打几分」（给出最可能的分数、可能打几分的分布和区间），
+  口味匹配度回答「这部对你的口味有多契合」（50 ≈ 作品库里的一般作品，75 ≈ 和你看过的作品平均一样对口，90 ≈ 和你看过的前 10% 一样对口）。
+  详情页列出主要依据和你评过的相近作品；已评作品显示回测值（建画像时不知道这部作品的评分）。
+  三个分支（常规 / 保守 / 激进）决定口碑占多少、敢不敢给高分 / 低分，预计评分也跟着往你的平均分收或两端放开，在「设置 → 推荐与口味」中切换。
+  有社区评分的已评动画满 8 部才有预计评分，满 15 部才有回测。
+- **口味画像** — 汇总你的打分习惯、偏好与回避的题材、与大众的分歧。社区标签先用本地规则分类，评过几部带标签的作品就能生成基础画像；
+  AI 标签分类是可选增强，只把本地规则分不准的标签交给你配置的 AI 服务细分。
+- **新手任务** — 首页给新用户一张任务卡：评几部看过的动画 → 看口味画像 →（可选）AI 细分标签 → 知道「为你排行」在哪 → 知道备份在哪；平时只展开下一步，可以折叠成一行，选「不再显示」后在「我的」里还能重新打开。
+- **网络状况** — 「设置 → 网络状况」分别检测公共作品资料、Staff 与角色、公共短评、登录页、个人同步、另一个 API 地址和其它评分源能不能连上，
+  显示访问的域名、是否第三方、平时最近一次成功和出错；连不上时写明哪些功能还能用。短评失败只影响短评一栏，详情页其它内容照常显示。
 - **今晚看什么** — 按可用时间、心情标签和接受程度选片，给出稳妥 / 探索 / 随机三档推荐；低负担模式（已完结、一季以内、不用先看前作、不烧脑）
   和深夜模式（不致郁、不吓人、不会一集接一集停不下来）可以叠加。
 - **探索队列** — 逐张卡片浏览没接触过的作品，右滑加入待补池、左滑略过，排序会根据滑动反馈和收藏状态调整。
@@ -71,11 +78,14 @@
 
 1. **预计评分**（`PersonalDivergenceModel`）：`预计评分 = 大众基线 + 个人分歧`。大众基线是社区评分（按评分人数收缩）按你的打分尺度换算的结果；
    个人分歧由标签岭回归、同系列前作、取向（热门程度 / 年代 / 篇幅）、相似作品类比四部分组成，每一部分都可以还原成理由。
-   四部分的权重按你自己的评分做内部 5 折决定，评分少时用在公开数据上学到的权重；同时给出 80% 预测区间。
-   在 Bangumi15M 上用 2022 年以前的评分预测之后的评分（600 位用户），排序比只看社区分还差的用户占 34%（固定权重时 39%）。
+   四部分的权重按你自己的评分做内部 5 折决定，评分少时用在公开数据上学到的权重；再由分档模型给出「可能打几分」的分布，
+   大字是分布的中位数。评测方法和结果见 [docs/algorithm-eval.md](docs/algorithm-eval.md)。
 2. **相似作品类比**（`TasteAnalogy`）：找出你评过的、标签最相近的 8 部作品，用它们的标准化评分估计你对新作品的态度。
-3. **口味匹配度**：圈子分（`TasteCircle`，每人一个逻辑回归，学你收藏过哪类作品）+ 相似作品类比 + 题材相似 + 口碑，
-   在作品库样本上标准化后按分支刻度映射到 5–97%；已评分作品直接是评分 ×10。保守（口碑派）/ 常规（平衡）/ 激进（口味派）的口碑权重分别是 2 / 1.4 / 0.6。
+3. **口味匹配度**（`TasteFit`）：圈子分（`TasteCircle`，每人一个逻辑回归，学你收藏过哪类作品，封顶计入）+ 相似作品类比 + 题材相似
+   + 口碑（大众基线）+ 「打 9 分以上的可能」的上尾，按分支加权后用锚在你自己作品上的刻度映射成百分比
+   （作品库中位 ≈ 50、你看过的中位 ≈ 75、前 10% ≈ 90）。口碑 / 上尾权重：保守 0.6（另加口碑差时的兜底扣分）/ 0，常规 0.3 / 0.5，激进 0.3 / 2。
+   已评分作品的匹配度和预计评分来自后台 5 折回测，不是把你的评分换算出来的。
+   预计评分的分支分两步：个人偏离 ×0.6 / 1 / 1.5，再把离你平均分的距离 ×0.7 / 1 / 1.3；匹配度的部件始终用常规的预计评分。
 4. **推荐排序**：今晚看什么（`TonightRanker`）按预计满意度、当晚意图匹配、时间拟合、社区口碑、新鲜度等加权，再用 MMR 去同质化；
    探索队列（`ExploreRanker`）在满意度上叠加兴趣信号（滑动与收藏状态，按时间衰减），并留约三成名额给口碑好但你不熟悉的跨界作品。
 5. **预测账本**：你还没评分时看到的预计评分记在本地，以后打了分就能对账，检验预测是否真的准。
@@ -151,7 +161,8 @@ keyPassword=...
 3. 环境变量：`BANGUMI_CLIENT_ID`、`BANGUMI_CLIENT_SECRET`、`BANGUMI_OAUTH_PROXY_BASE_URL`。
 
 - 回调地址固定为 `hoshimi://oauth/bangumi/callback`。
-- 配置了 `oauthProxyBaseUrl` 时，令牌的换取和刷新由代理完成，`client_secret` 不会打进安装包；
+- 配置了 `oauthProxyBaseUrl` 时，授权页、登录和令牌的换取 / 刷新都经过这个登录中转服务（它只负责 Bangumi 登录这条路径，
+  不代理作品资料、短评、评分补充和收藏同步），`client_secret` 只放在中转服务端，不会打进安装包；
   没有代理时 `client_secret` 会进入 BuildConfig，纯客户端应用里的密钥可能被逆向提取，发布时应使用专用 OAuth 应用并定期轮换。
 - 没有凭据也能构建，一键登录入口保持禁用，用户可以在设置里手动填写 Access Token。
 
@@ -168,7 +179,7 @@ app/src/main/java/com/acgcompass/
 ├── data/      # Room（local）、Retrofit 远端（remote：bangumi / anilist / tenrai / mal / vndb / jikan / ai）、
 │              # 仓库实现、DataStore、后台任务（sync）、口味引擎（taste）、备份
 └── feature/   # 页面：home / discover / explore / recommender / detail / library / backlog / taste /
-               # timemachine / visualnovel / imports / settings / mine 等，每个页面是 Compose Screen + ViewModel + Contract
+               # timemachine / visualnovel / imports / settings / network / mine 等，每个页面是 Compose Screen + ViewModel + Contract
 ```
 
 - 数据流：`Remote / Local → Repository → UseCase → ViewModel（StateFlow）→ Compose Screen`。
@@ -218,7 +229,8 @@ app/src/main/java/com/acgcompass/
 
 ## 隐私与安全
 
-- 没有自有服务器，不收集用户数据。API Key 与 Token 只保存在设备本地加密存储（`EncryptedSharedPreferences`）。
+- 除了一键登录用的登录中转服务（只处理 Bangumi 登录与令牌），没有自有服务器，不收集用户数据。API Key 与 Token 只保存在设备本地加密存储（`EncryptedSharedPreferences`）。
+- Bangumi 个人 Token 只在你同意后才会发往自定义的非官方地址；内置的社区反代实测不转发登录凭据，所以从不发给它。没同意或地址不转发时，公开内容照常匿名经它获取，账号信息、收藏同步和写入不发出。不会自动切换到别的地址发送。
 - AI 请求只发往你配置的服务商；是否把短评发给 AI 可以在「设置 → 隐私」关闭。
 - 不要在 Issue / PR 里粘贴任何密钥。签名文件、`keystore.properties`、`local.properties` 都在 `.gitignore` 中，不要提交。
 
