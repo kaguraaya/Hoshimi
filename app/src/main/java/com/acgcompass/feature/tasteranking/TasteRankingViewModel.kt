@@ -68,13 +68,31 @@ data class TasteRankingUiState(
     val hintDismissed: Boolean = false,
     /** 一次性提示；显示后调用 onMessageShown。 */
     val message: String? = null,
+    /** 现在显示前几部；滑到底时加一页。 */
+    val visibleLimit: Int = PAGE,
+    /** 正在往下多排一批。 */
+    val loadingMore: Boolean = false,
 ) {
-    /** 按筛选条件留下的前 [MAX_VISIBLE] 部；同一系列只留排得最靠前的一部。 */
-    val visible: List<TasteRankItem>
-        get() = ranking?.items.orEmpty().filter(filter::accepts).foldFranchises().take(MAX_VISIBLE)
+    /** 按筛选条件留下的全部作品；同一系列只留排得最靠前的一部。 */
+    private val filtered: List<TasteRankItem> by lazy {
+        ranking?.items.orEmpty().filter(filter::accepts).foldFranchises()
+    }
+
+    /** 现在显示的部分。 */
+    val visible: List<TasteRankItem> get() = filtered.take(visibleLimit)
+
+    /** 已经排好、还没显示出来的作品。 */
+    val hasHidden: Boolean get() = filtered.size > visibleLimit
+
+    /** 排好的都显示了，作品库里还有没排的：滑到底要往下多排一批。 */
+    val needsMore: Boolean get() = !hasHidden && ranking?.hasMore == true
+
+    /** 作品库里没评过分的作品都排完、也都显示出来了：再往下只能补充作品库。 */
+    val reachedEnd: Boolean get() = !hasHidden && ranking?.hasMore == false
 
     companion object {
-        const val MAX_VISIBLE = 100
+        /** 一页显示多少部。 */
+        const val PAGE = 50
 
         /** 「扩充作品库」一次取 Bangumi 排行前多少部。 */
         const val EXPAND_TARGET = 1000
@@ -152,7 +170,7 @@ class TasteRankingViewModel @Inject constructor(
                     unavailable = ranking == null && it.ranking == null,
                     ranking = ranking ?: it.ranking,
                     message = if (ranking != null) {
-                        "排行已重新计算（本地作品库 ${ranking.poolSize} 部，不联网）"
+                        "已按你的口味重新排序（本地作品库 ${ranking.poolSize} 部，不联网）"
                     } else {
                         "这次没算出来，稍后再试"
                     },
@@ -182,6 +200,40 @@ class TasteRankingViewModel @Inject constructor(
 
     fun onToggleFilters() = _state.update { it.copy(filtersExpanded = !it.filtersExpanded) }
 
+    /**
+     * 滑到接近底部：已经排好的先多显示一页；都显示完了就让仓库往下多排一批（不联网）。
+     * 筛得很严时多排一批也可能加不出几部，就接着排，直到多出一页或作品库排完。
+     */
+    fun onLoadMore() {
+        val current = _state.value
+        when {
+            current.loadingMore || current.loading || current.ranking == null -> Unit
+            current.hasHidden -> _state.update { it.copy(visibleLimit = it.visibleLimit + TasteRankingUiState.PAGE) }
+            current.needsMore -> {
+                _state.update { it.copy(loadingMore = true) }
+                viewModelScope.launch {
+                    loadUntilMore()
+                    _state.update {
+                        it.copy(loadingMore = false, visibleLimit = it.visibleLimit + TasteRankingUiState.PAGE)
+                    }
+                }
+            }
+        }
+    }
+
+    /** 一批批往下排，直到有还没显示的作品、作品库排完、某一批没排出新作品，或排满 [MAX_LOAD_ROUNDS] 批。 */
+    private suspend fun loadUntilMore() {
+        var rounds = 0
+        var progressed = true
+        while (progressed && rounds < MAX_LOAD_ROUNDS && _state.value.needsMore) {
+            rounds += 1
+            val before = _state.value.ranking?.items?.size ?: 0
+            val more = runCatchingCancellable { repository.loadMore() }.getOrNull()
+            progressed = more != null && more.items.size > before
+            if (more != null) _state.update { it.copy(ranking = more) }
+        }
+    }
+
     fun onDismissHint() {
         viewModelScope.launch { settings.setTasteRankHintDismissed(true) }
     }
@@ -192,7 +244,7 @@ class TasteRankingViewModel @Inject constructor(
         val added = expansion.added ?: 0
         val message = when {
             expansion.failed -> "补充没完成，可能是网络问题，稍后再试"
-            added > 0 -> "作品库新增 $added 部，排行已重新计算"
+            added > 0 -> "作品库新增 $added 部，已重新排序"
             else -> "排行第 ${expansion.startRank} 名起的作品已经都在作品库里了"
         }
         _state.update { it.copy(message = message) }
@@ -220,5 +272,8 @@ class TasteRankingViewModel @Inject constructor(
 
     private companion object {
         const val PROFILE_DEBOUNCE_MS = 500L
+
+        /** 一次滑到底最多连着排几批（每批至少翻倍，几批就能排完整个作品库）。 */
+        const val MAX_LOAD_ROUNDS = 8
     }
 }

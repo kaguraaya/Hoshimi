@@ -630,10 +630,12 @@ class TasteEngine @Inject constructor(
      * 口味排行用：本地作品库里的动画全部算匹配度并排序（只算分；评过分的作品带上你的评分，和详情页一致），
      * 再给没评过分的前 [detailedUnrated] 部、评过分的前 [detailedRated] 部补上推荐理由和预计评分。
      * 两组分开取，避免评过分的作品把待发现的作品挤出前列。不联网；画像不可用时返回 null。
+     * [reuse] 是同一份画像上次算好的作品（往下加载更多时传入），这些不再重算。
      */
     suspend fun rankLocalPoolDetailed(
         detailedUnrated: Int = RANK_DETAILED,
         detailedRated: Int = RANK_DETAILED_RATED,
+        reuse: Map<String, LocalRankedWork> = emptyMap(),
     ): LocalRanking? = withContext(dispatchers.io) {
         val profile = profileState.value ?: rebuildFromCache()
         if (profile == null || !profile.isUsable) return@withContext null
@@ -652,7 +654,8 @@ class TasteEngine @Inject constructor(
         val top = unratedScored.take(detailedUnrated) + ratedScored.take(detailedRated)
         val entries = parallelMap(top) { (f, _) ->
             val mine = rated[f.subjectId]
-            LocalRankedWork(f, computeMatch(f, profile, mine, overrides, withNeighbors = false), mine)
+            reuse[f.subjectId]?.takeIf { it.myRating == mine }
+                ?: LocalRankedWork(f, computeMatch(f, profile, mine, overrides, withNeighbors = false), mine)
         }.sortedByDescending { it.match.score }
         LocalRanking(entries, poolSize = pool.size, unratedCount = unratedScored.size)
     }
