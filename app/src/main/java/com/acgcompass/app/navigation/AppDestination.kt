@@ -129,6 +129,11 @@ sealed interface AppDestination {
         override val route: String = "data_safety"
     }
 
+    /** 诊断信息：勾选、预览后分享（设置 → 数据安全 → 导出诊断信息）。 */
+    data object Diagnostics : AppDestination {
+        override val route: String = "diagnostics"
+    }
+
     /** 推荐偏好：探索队列和今晚看什么看重什么（设置 → 推荐与口味；探索队列、今晚看什么页也能进）。 */
     data object RecommendPreferences : AppDestination {
         override val route: String = "recommend_preferences"

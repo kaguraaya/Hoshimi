@@ -20,6 +20,7 @@ data class DataSafetyActions(
     val onExportAutoBackup: (AutoBackupFile) -> Unit,
     val onExportUpgradeBackup: (UpgradeBackupInfo) -> Unit,
     val onRestoreUpgradeBackup: (UpgradeBackupInfo) -> Unit,
+    val onOpenDiagnostics: () -> Unit = {},
 )
 
 @Suppress("LongParameterList")
