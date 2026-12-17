@@ -2,6 +2,7 @@ package com.acgcompass.domain.taste
 
 import kotlin.math.exp
 import kotlin.math.sqrt
+import kotlinx.serialization.Serializable
 
 /**
  * 圈子分：这部作品是不是你常看的那类。
@@ -12,6 +13,7 @@ import kotlin.math.sqrt
  *
  * 输出在作品库上标准化（[z]：作品库里中等的作品约为 0）。
  */
+@Serializable
 class TasteCircle internal constructor(
     private val weights: Map<String, Double>,
     private val bias: Double,

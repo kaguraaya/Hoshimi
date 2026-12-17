@@ -5,8 +5,10 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.serialization.Serializable
 
 /** 一条分歧归因：某个因素让预计评分比「大众水准」高 / 低了多少分（10 分制）。 */
+@Serializable
 data class DivergenceFactor(val label: String, val delta: Double)
 
 /** 标签的逆文档频率（越常见的标签区分度越低）；[defaultIdf] 给校准池里没出现过的标签。 */
@@ -16,6 +18,7 @@ class TagIdf(val idf: Map<String, Double>, val defaultIdf: Double)
 const val UNCERTAIN_WIDTH: Double = 3.0
 
 /** 一部你评过分的作品，连同它相对大众基线的分歧；[similarity] 仅在「相似作品」查询里有意义。 */
+@Serializable
 data class RatedExample(
     val subjectId: String,
     val rating: Int,
@@ -27,6 +30,7 @@ data class RatedExample(
 }
 
 /** 对一部作品的评分预测。 */
+@Serializable
 data class RatingPrediction(
     /** 预计你会打的分（1–10）。 */
     val rating: Double,
@@ -123,6 +127,7 @@ fun scoreLabel(score: Int): String =
  */
 // 私有构造：只由 fit 组装的不可变拟合结果；拟合、预测、类比、归因和区间是同一个模型的几面，拆开要来回传内部状态。
 @Suppress("LongParameterList", "TooManyFunctions")
+@Serializable
 class PersonalDivergenceModel private constructor(
     val meanRating: Double,
     val meanCommunity: Double,
@@ -991,6 +996,7 @@ internal object LinearSolver {
  * 就取你自己评分里同一位置的分数（每个整数分看成铺在 ±0.5 上，得到连续的分位函数），
  * 再按评分数和线性换算混合：`α = n / (n + 30)`，评分少时更信线性换算。
  */
+@Serializable
 internal class PersonalScale private constructor(
     private val sortedCommunity: DoubleArray,
     private val sortedRatings: DoubleArray,

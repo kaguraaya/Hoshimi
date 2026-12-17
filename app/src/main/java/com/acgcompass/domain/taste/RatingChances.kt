@@ -2,6 +2,7 @@ package com.acgcompass.domain.taste
 
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlinx.serialization.Serializable
 
 /**
  * 打各个分数的可能（分档的有序模型）：对每个门槛 k = 6..10 各一条逻辑回归
@@ -99,6 +100,7 @@ object RatingChances {
     }
 
     /** [summarize] 的结果；[mode] / [median] / [low] 为 5 时表示「5 分及以下」。 */
+    @Serializable
     data class Summary(
         val mean: Double,
         val median: Int,
