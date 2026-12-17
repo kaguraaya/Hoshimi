@@ -680,7 +680,7 @@ internal fun LazyListScope.dataSettingsItems(actions: SettingsActions) {
     item(key = "data_safety") {
         SettingsSummaryRow(
             title = "数据安全",
-            statusText = "每周自动备份、从自动备份恢复、数据库升级前备份",
+            statusText = "每周自动备份、从自动备份恢复、数据库升级前备份、导出诊断信息",
             lastTestedAtText = null,
             onClick = actions.onOpenDataSafety,
         )

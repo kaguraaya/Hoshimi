@@ -35,6 +35,7 @@ import com.acgcompass.core.ui.AcgScreenScaffold
 import com.acgcompass.core.ui.ScreenContentPadding
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.BackgroundTaskStatus
+import com.acgcompass.domain.model.TaskStop
 import com.acgcompass.feature.cache.toCacheSourceLabel
 import com.acgcompass.feature.cache.toSourceStatusText
 
@@ -43,6 +44,7 @@ fun BackgroundTasksRoute(onBack: () -> Unit, viewModel: BackgroundTasksViewModel
     val statuses by viewModel.statuses.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val crashEntries by viewModel.crashEntries.collectAsStateWithLifecycle()
+    val otherStops by viewModel.otherStops.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
         message?.let {
@@ -59,6 +61,7 @@ fun BackgroundTasksRoute(onBack: () -> Unit, viewModel: BackgroundTasksViewModel
         crashEntries = crashEntries,
         onCrashLogCopied = viewModel::onCrashLogCopied,
         onClearCrashLog = viewModel::onClearCrashLog,
+        otherStops = otherStops,
     )
 }
 
@@ -79,6 +82,7 @@ fun BackgroundTasksScreen(
     crashEntries: List<CrashLog.Entry> = emptyList(),
     onCrashLogCopied: () -> Unit = {},
     onClearCrashLog: () -> Unit = {},
+    otherStops: List<TaskStop> = emptyList(),
 ) {
     AcgScreenScaffold(
         title = "后台任务",
@@ -111,6 +115,9 @@ fun BackgroundTasksScreen(
                 items(statuses, key = { it.kind.key }) { status ->
                     TaskCard(status = status, now = now, onRetry = { onRetry(status.kind) })
                 }
+            }
+            if (otherStops.isNotEmpty()) {
+                item(key = "other-stops") { OtherStopsCard(otherStops, now) }
             }
             item(key = "crash-log") {
                 CrashLogCard(entries = crashEntries, onCopied = onCrashLogCopied, onClear = onClearCrashLog)
@@ -160,6 +167,22 @@ private fun TaskCard(status: BackgroundTaskStatus, now: Long, onRetry: () -> Uni
                         Text(if (status.running) "运行中…" else "立即重试")
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 没有单独卡片的后台工作（推送想看、检查口味画像）：只在被系统停下时列出来。 */
+@Composable
+private fun OtherStopsCard(stops: List<TaskStop>, now: Long) {
+    PrismCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("其它后台工作", style = MaterialTheme.typography.titleMedium)
+            stops.forEach { stop ->
+                Text(
+                    "${stop.worker.label}：${stop.line(now).removePrefix("最近一次")}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
     }

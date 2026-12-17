@@ -76,4 +76,16 @@ class BangumiCoverSizeTest {
         assertEquals("lain.bgm.tv", otherBangumiImageHost(proxy))
         assertNull(otherBangumiImageHost("https://t.vndb.org/cv/1.jpg"))
     }
+
+    @Test
+    fun bothImageHostsShareOneCacheKey() {
+        assertEquals(official, bangumiImageCacheKey(official))
+        assertEquals(official, bangumiImageCacheKey(proxy))
+        assertEquals(official, bangumiImageCacheKey("http://bgmimg.anibt.net/pic/cover/l/c9/f0/8_wK0z3.jpg"))
+        assertEquals(
+            "https://lain.bgm.tv/r/200/pic/cover/l/c9/f0/8_wK0z3.jpg",
+            bangumiImageCacheKey("https://bgmimg.anibt.net/r/200/pic/cover/l/c9/f0/8_wK0z3.jpg"),
+        )
+        assertNull(bangumiImageCacheKey("https://s4.anilist.co/file/cover.jpg"))
+    }
 }

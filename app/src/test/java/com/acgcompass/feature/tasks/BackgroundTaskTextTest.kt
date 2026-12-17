@@ -2,6 +2,8 @@ package com.acgcompass.feature.tasks
 
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.BackgroundTaskStatus
+import com.acgcompass.domain.model.BackgroundWorker
+import com.acgcompass.domain.model.TaskStop
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -83,5 +85,26 @@ class BackgroundTaskTextTest : StringSpec({
         status.detailLines(now, zone).any { it.startsWith("上次开始：") && it.contains("没有记录到结束") } shouldBe true
         status.copy(running = true).unfinishedStart() shouldBe null
         status.copy(lastSuccessAt = now - minute).unfinishedStart() shouldBe null
+    }
+
+    "a system stop after the last start replaces the 'no end recorded' line with the reason" {
+        val started = now - 2 * hour
+        val stop = TaskStop(BackgroundWorker.FEATURE_ENRICHMENT, reasonCode = 5, stoppedAt = now - hour)
+        val status = BackgroundTaskStatus(
+            kind = BackgroundTaskKind.FEATURE_ENRICHMENT,
+            lastStartedAt = started,
+            lastSuccessAt = now - 5 * hour,
+            lastStop = stop,
+        )
+        val lines = status.detailLines(now, zone)
+        lines shouldContain "最近一次被系统停下：1 小时前，电量低"
+        lines.none { it.contains("没有记录到结束") } shouldBe true
+        status.badge() shouldBe TaskBadge.OK
+        // 停止记录早于这次开始：这次仍然没有结束记录，两行都显示。
+        val older = status.copy(lastStop = stop.copy(stoppedAt = now - 3 * hour))
+        older.detailLines(now, zone).any { it.contains("没有记录到结束") } shouldBe true
+        // 一周前的停止不再显示在卡片上。
+        status.copy(lastStop = stop.copy(stoppedAt = now - 8 * 24 * hour), lastStartedAt = null)
+            .detailLines(now, zone).none { it.contains("被系统停下") } shouldBe true
     }
 })

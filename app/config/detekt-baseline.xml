@@ -56,7 +56,7 @@
     <ID>LongParameterList:BangumiApi.kt$BangumiApi$( @Path("username") username: String, @Query("subject_type") subjectType: Int? = null, @Query("type") type: Int? = null, @Query("limit") limit: Int? = null, @Query("offset") offset: Int? = null, @Tag auth: SourceAuth, )</ID>
     <ID>LongParameterList:BangumiOAuthScreen.kt$( authorizeUrl: String, isRedirect: (String) -&gt; Boolean, isAllowedNavigation: (String) -&gt; Boolean, onBlockedNavigation: () -&gt; Unit, onRedirect: (String) -&gt; Unit, onSwitchAccount: () -&gt; Unit, )</ID>
     <ID>LongParameterList:BangumiOAuthScreen.kt$( state: BangumiOAuthUiState, onBack: () -&gt; Unit, onRetry: () -&gt; Unit, isRedirect: (String) -&gt; Boolean, isAllowedNavigation: (String) -&gt; Boolean, onBlockedNavigation: () -&gt; Unit, onRedirect: (String) -&gt; Unit, )</ID>
-    <ID>LongParameterList:BangumiRemoteDataSource.kt$BangumiRemoteDataSource$( subjectId: Int, type: Int? = null, rate: Int? = null, epStatus: Int? = null, volStatus: Int? = null, comment: String? = null, tags: List&lt;String&gt;? = null, private: Boolean? = null, )</ID>
+    <ID>LongParameterList:BangumiRemoteDataSource.kt$BangumiRemoteDataSource$( subjectId: Int, type: Int? = null, rate: Int? = null, epStatus: Int? = null, volStatus: Int? = null, comment: String? = null, tags: List&lt;String&gt;? = null, private: Boolean? = null, remoteAbsent: Boolean = false, )</ID>
     <ID>LongParameterList:BroadcastScheduleRepositoryImpl.kt$BroadcastScheduleRepositoryImpl$( private val scheduleDao: BroadcastScheduleDao, private val workDao: WorkDao, private val sourceLinkDao: SourceLinkDao, private val aniList: AniListRemoteDataSource, private val bangumi: BangumiRemoteDataSource, private val tenrai: TenraiRemoteDataSource, private val dispatchers: DispatcherProvider, )</ID>
     <ID>LongParameterList:BroadcastScheduleRepositoryImpl.kt$BroadcastScheduleRepositoryImpl$( scope: String, now: Long, primaryEntries: List&lt;BroadcastScheduleEntry&gt;, bangumiEntries: List&lt;BroadcastScheduleEntry&gt;, remoteEntries: List&lt;BroadcastScheduleEntry&gt;?, tenraiEntries: List&lt;BroadcastScheduleEntry&gt;, )</ID>
     <ID>LongParameterList:BuildTasteProfileUseCase.kt$BuildTasteProfileUseCase$( cs: CalibSample, acc: Map&lt;TasteCategory, Map&lt;String, Double&gt;&gt;, tagSupport: Map&lt;TasteCategory, Map&lt;String, Int&gt;&gt;, baseCategories: Map&lt;TasteCategory, CategoryPreference&gt;, core: AdvancedTasteProfile, sampleCount: Int = 0, idfStrength: Double = 0.0, )</ID>
@@ -129,7 +129,6 @@
     <ID>MagicNumber:BangumiMappers.kt$7</ID>
     <ID>MagicNumber:BangumiRemoteDataSource.kt$BangumiRemoteDataSource$200</ID>
     <ID>MagicNumber:BangumiRemoteDataSource.kt$BangumiRemoteDataSource$300</ID>
-    <ID>MagicNumber:BangumiRemoteDataSource.kt$BangumiRemoteDataSource$404</ID>
     <ID>MagicNumber:BuildTasteProfileUseCase.kt$BuildTasteProfileUseCase$0.5</ID>
     <ID>MagicNumber:BuildTasteProfileUseCase.kt$BuildTasteProfileUseCase$1e-12</ID>
     <ID>MagicNumber:BuildTasteProfileUseCase.kt$BuildTasteProfileUseCase$3</ID>

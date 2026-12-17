@@ -1,5 +1,7 @@
 package com.acgcompass.domain.taste
 
+import kotlinx.serialization.Serializable
+
 /** 社区分换算成「你的分」的方式。 */
 enum class ScaleMode {
     /** 你的均分 + 斜率 ×（社区分 − 你看过作品的平均社区分）。 */
@@ -16,6 +18,7 @@ enum class ScaleMode {
  * 个人分歧里四个部分的权重（10 分制）：标签、同系列、取向（热门 / 年代 / 篇幅 / 争议度）、相似作品类比。
  * 类比部分的值是「类比标准分 × 你的评分标准差 × 相似程度」。
  */
+@Serializable
 data class ExpertWeights(val tag: Double, val franchise: Double, val axes: Double, val analogy: Double) {
     fun toArray(): DoubleArray = doubleArrayOf(tag, franchise, axes, analogy)
 
@@ -56,6 +59,7 @@ data class ExpertWeights(val tag: Double, val franchise: Double, val axes: Doubl
  * - [controversyAxis]：取向里加入「社区评分分布的离散程度」（需要作品带评分分布）。
  * - [intervalCoverage]：预测区间的名义覆盖率。
  */
+@Serializable
 data class DivergenceOptions(
     val perUserGate: Boolean = false,
     val gatePrior: ExpertWeights = ExpertWeights.LEGACY,

@@ -6,6 +6,7 @@ import com.acgcompass.core.common.CrashLog
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.BackgroundTaskStatus
+import com.acgcompass.domain.model.TaskStop
 import com.acgcompass.domain.repository.BackgroundTaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,6 +28,12 @@ class BackgroundTasksViewModel @Inject constructor(
     val statuses: StateFlow<List<BackgroundTaskStatus>?> = repository.observeStatuses()
         .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** 没有单独卡片的后台工作（推送想看、检查口味画像）最近一次被系统停下的记录。 */
+    val otherStops: StateFlow<List<TaskStop>> = repository.observeRecentStops()
+        .map { stops -> stops.filter { it.worker.kind == null }.distinctBy { it.worker } }
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()

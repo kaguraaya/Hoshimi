@@ -56,6 +56,8 @@
 - **新手任务** — 首页给新用户一张任务卡：评几部看过的动画 → 看口味画像 →（可选）AI 细分标签 → 知道「为你推荐」在哪 → 知道备份在哪；平时只展开下一步，可以折叠成一行，选「不再显示」后在「我的」里还能重新打开。
 - **网络状况** — 「设置 → 网络状况」分别检测公共作品资料、Staff 与角色、公共短评、登录页、个人同步、另一个 API 地址和其它评分源能不能连上，
   显示访问的域名、是否第三方、平时最近一次成功和出错；连不上时写明哪些功能还能用。短评失败只影响短评一栏，详情页其它内容照常显示。
+- **诊断信息** — 「设置 → 备份与导出 → 数据安全」可以导出一份诊断信息（版本与设备、网络状况、后台任务、闪退记录、口味画像统计），
+  复制或分享给开发者；可以勾选包含哪几部分，发送前能看到全文，不含账号、Token、Key、短评、作品名和私密收藏。
 - **今晚看什么** — 按可用时间、心情标签和接受程度选片，给出稳妥 / 探索 / 随机三档推荐；低负担模式（已完结、一季以内、不用先看前作、不烧脑）
   和深夜模式（不致郁、不吓人、不会一集接一集停不下来）可以叠加。
 - **探索队列** — 逐张卡片浏览没接触过的作品，右滑加入待补池、左滑略过，排序会根据滑动反馈和收藏状态调整。
@@ -192,7 +194,7 @@ app/src/main/java/com/acgcompass/
 
 - 提交说明使用 [Conventional Commits](https://www.conventionalcommits.org/)，例如 `fix(画像): ...`、`feat(口味): ...`。
 - 每个版本同时修改 `app/build.gradle.kts` 的 `versionName` / `versionCode`，并在 `CHANGELOG.md` 顶部写 `## x.y.z - YYYY-MM-DD` 段落。
-- 提交前运行 `./gradlew :app:testDebugUnitTest :app:ktlintCheck :app:detekt`；推送到 `main` 和每个 PR 都会由 GitHub Actions（`.github/workflows/android-ci.yml`）自动跑同样的检查。
+- 提交前运行 `./gradlew :app:testDebugUnitTest :app:ktlintCheck :app:detekt`；每次推送（任何分支）和每个 PR 都会由 GitHub Actions（`.github/workflows/android-ci.yml`）自动跑同样的检查。
   - ktlint：行宽 120，import 按字母序；
   - detekt：方法长度 60 行、复杂度 15，基线在 `app/config/detekt-baseline.xml`。
 - 单元测试方法名使用 ASCII。

@@ -282,6 +282,9 @@ class BangumiRemoteDataSource @Inject constructor(
     /**
      * 新增 / 修改当前用户对某条目的收藏（状态 / 评分 / 进度 / 短评 / 标签）。需 Bearer 授权。
      * 仅提交非空字段（局部更新）。成功（2xx，含 202/204）返回 Unit；失败经 [HttpErrorMapper] 映射。
+     *
+     * [remoteAbsent]：调用方刚查过、确定 Bangumi 上还没有这条收藏（查询回 404）时传 true，直接新建，
+     * 省掉一次必然 404 的修改请求。拿不准时保持默认 false：先修改，404 再新建。
      */
     suspend fun updateUserCollection(
         subjectId: Int,
@@ -292,6 +295,7 @@ class BangumiRemoteDataSource @Inject constructor(
         comment: String? = null,
         tags: List<String>? = null,
         private: Boolean? = null,
+        remoteAbsent: Boolean = false,
     ): AppResult<Unit> = runCatchingApp {
         val body = BangumiUpdateCollectionRequest(
             type = type,
@@ -306,10 +310,15 @@ class BangumiRemoteDataSource @Inject constructor(
             // 可见性为 null 时按 PATCH 语义保留服务端原值。
             private = private,
         )
-        // Bangumi v0 用 PATCH 修改**已存在**收藏；条目尚未收藏会 404，此时回退 POST 新建。
-        var method = "PATCH"
-        var response = api.patchUserCollection(subjectId, body, auth)
-        if (response.code() == 404) {
+        // Bangumi v0 用 PATCH 修改**已存在**收藏（没收藏会 404），POST 只用于新建（新建必须带状态）。
+        val createFirst = remoteAbsent && type != null
+        var method = if (createFirst) "POST" else "PATCH"
+        var response = if (createFirst) {
+            api.createUserCollection(subjectId, body, auth)
+        } else {
+            api.patchUserCollection(subjectId, body, auth)
+        }
+        if (!createFirst && response.code() == HTTP_NOT_FOUND) {
             method = "POST"
             response = api.createUserCollection(subjectId, body, auth)
         }

@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.data.tasks.recordingStop
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
@@ -25,9 +26,13 @@ class BangumiSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val syncManager: BangumiSyncManager,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
 
-    override suspend fun doWork(): Result = runCatchingCancellable {
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.SYNC) { work() }
+
+    private suspend fun work(): Result = runCatchingCancellable {
         // 未配置时不重试（用户尚未登录 Bangumi），直接成功结束。
         if (!syncManager.isConfigured()) return Result.success()
         // 后台定时同步只拉有变化的收藏（每周完整一次），经登录中转时省请求。

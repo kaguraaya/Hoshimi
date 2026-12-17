@@ -1,5 +1,8 @@
 package com.acgcompass.domain.taste
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
 /**
  * 某标签大类下用户的正向和负向偏好向量 `U_c^+ / U_c^-`。
  *
@@ -7,16 +10,21 @@ package com.acgcompass.domain.taste
  * - [negative]：tag → `U_c^-(k)`（用户明确不喜欢的强度）。
  * - [positiveL1]/[negativeL1]：各自 L1 范数（`sim_c` 归一分母 `||U_c^+||_1`）。
  */
+@Serializable
 data class CategoryPreference(
     val positive: Map<String, Double> = emptyMap(),
     val negative: Map<String, Double> = emptyMap(),
 ) {
+    @Transient
     val positiveL1: Double = positive.values.sumOf { kotlin.math.abs(it) }
+
+    @Transient
     val negativeL1: Double = negative.values.sumOf { kotlin.math.abs(it) }
     val isEmpty: Boolean get() = positive.isEmpty() && negative.isEmpty()
 }
 
 /** 一个被挖掘出的题材/装置组合及其强度（`strength(C)=signed_support/|C|^0.3`）。 */
+@Serializable
 data class TopicCombo(
     val tags: Set<String>,
     val strength: Double,
@@ -29,6 +37,7 @@ data class TopicCombo(
  * - [tau]：`max(0.18, std(z_train))`（温度）。
  * - [isotonicPoints]：可选的单调校准锚点（z 升序 → 目标分 [0,1]）；样本≥25 时拟合，否则为 `null`。
  */
+@Serializable
 data class TasteCalibration(
     val mu: Double = 0.0,
     val tau: Double = TasteScoringParams.LOGISTIC_TAU_FLOOR,
@@ -36,6 +45,7 @@ data class TasteCalibration(
 )
 
 /** 画像样本对各维度的覆盖率（置信度计算用）。 */
+@Serializable
 data class TasteCoverage(
     val tag: Double = 0.0,
     val staff: Double = 0.0,
@@ -49,6 +59,7 @@ data class TasteCoverage(
  * 由 [BuildTasteProfileUseCase] 从「用户收藏（评分/短评/时间） × [WorkFeature]」构建，供
  * [ComputeTasteMatchUseCase] 评分。纯领域结构，可序列化缓存（taste_profile_cache）。
  */
+@Serializable
 data class AdvancedTasteProfile(
     val categories: Map<TasteCategory, CategoryPreference> = emptyMap(),
     val combos: List<TopicCombo> = emptyList(),

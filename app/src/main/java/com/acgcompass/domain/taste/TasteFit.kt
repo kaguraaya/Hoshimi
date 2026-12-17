@@ -4,6 +4,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.serialization.Serializable
 
 /**
  * 口味匹配度：「这部作品对你的口味有多契合」，和预计评分（你大概会打几分）是两个独立的输出。
@@ -179,6 +180,7 @@ object TasteFit {
  * 一个分支的刻度锚点（组合分）：作品库后 10% / 中位，你看过的作品的中位 / 前 10%。
  * 你看过的作品太少（少于 [MIN_WATCHED] 部）或整体不比作品库高时，用作品库的分布补出合理的锚点。
  */
+@Serializable
 data class Anchors(val poolLow: Double, val poolMid: Double, val watchedMid: Double, val watchedTop: Double) {
     /** 组合分 → 匹配度（5–99），分段线性、顶部平滑饱和。 */
     fun map(x: Double, s: TasteFit.Scale): Int {
@@ -236,6 +238,7 @@ data class Anchors(val poolLow: Double, val poolMid: Double, val watchedMid: Dou
 }
 
 /** 一组数的均值和标准差（标准差不低于一个极小值，避免除以 0）。 */
+@Serializable
 data class Stat(val mean: Double, val std: Double) {
     fun z(x: Double): Double = (x - mean) / std
 
@@ -259,4 +262,5 @@ data class Stat(val mean: Double, val std: Double) {
 }
 
 /** 大众基线、「打 9 分以上的可能」（对数几率，以中位数为中心）在作品库样本上的分布，和各分支的刻度锚点。 */
+@Serializable
 data class TasteFitScale(val quality: Stat, val anchors: Map<TasteMatchBranch, Anchors>, val upside: Stat? = null)

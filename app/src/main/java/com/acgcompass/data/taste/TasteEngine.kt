@@ -80,6 +80,7 @@ class TasteEngine @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
     private val algorithmConfig: TasteAlgorithmConfigSource,
     private val lightScoreCache: LightScoreCache,
+    private val snapshots: TasteSnapshotStore,
     private val dispatchers: DispatcherProvider,
     @com.acgcompass.core.common.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope,
 ) {
@@ -167,7 +168,7 @@ class TasteEngine @Inject constructor(
      * 刚评分 / 改了分的作品所在的那几折先算，每算完一折就把新值并进去（仍标「正在更新」），全部算完再换成完整结果。
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private fun startBacktest(inputs: com.acgcompass.domain.taste.TasteBuildInputs) {
+    private fun startBacktest(inputs: com.acgcompass.domain.taste.TasteBuildInputs, snapshotKey: String) {
         backtestJob?.cancel()
         // 新的回测算完前继续用上一次的结果（标「正在更新」），不清空：清空后已评作品会退回把自己评分算进去的分。
         val previous = backtestState.value?.updatingCopy()
@@ -178,6 +179,7 @@ class TasteEngine @Inject constructor(
         }.mapTo(HashSet()) { it.subjectId }
         backtestJob = appScope.launch(dispatchers.default.limitedParallelism(1)) {
             kotlinx.coroutines.delay(BACKTEST_START_DELAY_MS)
+            val started = android.os.SystemClock.elapsedRealtime()
             val job = coroutineContext[kotlinx.coroutines.Job]
             val result = runCatchingCancellable {
                 com.acgcompass.domain.taste.TasteBacktest.run(
@@ -194,8 +196,18 @@ class TasteEngine @Inject constructor(
                     job?.ensureActive()
                 }
             }.getOrNull()
-            if (result != null) backtestState.value = result
+            if (result != null) {
+                backtestState.value = result
+                snapshots.backtestFinished(snapshotKey, result, started)
+            }
         }
+    }
+
+    /** 存档里有这份输入的完整回测：直接用，不再重算。 */
+    private fun useSavedBacktest(saved: TasteSnapshotStore.Loaded<com.acgcompass.domain.taste.TasteBacktest>) {
+        backtestJob?.cancel()
+        backtestState.value = saved.value
+        snapshots.timings.backtest(saved.source, 0L)
     }
 
     private val refreshProgressState = MutableStateFlow<TasteRefreshProgress?>(null)
@@ -279,15 +291,20 @@ class TasteEngine @Inject constructor(
             }
             stopBacktestForRebuild()
             val previous = profileState.value
-            val (profile, inputs) = buildWithImplicitSignals(samples, now, calibrationPool, ratedIds)
-            addProvisionalBacktest(previous, inputs)
+            val inputs = buildInputs(samples, now, calibrationPool, ratedIds)
+            val inputsKey = com.acgcompass.domain.taste.TasteInputsKey.of(inputs)
+            val snapshotKey = snapshots.keyFor(inputsKey)
+            // 同一份输入建出的画像相同（建画像的时间只记在 generatedAt 上），有存档就直接用，省下几秒。
+            val profile = snapshots.profileOrBuild(snapshotKey) { buildFrom(inputs) }
+            val savedBacktest = snapshots.readBacktest(snapshotKey)
+            if (savedBacktest == null) addProvisionalBacktest(previous, inputs)
             // 显式评分锚定必须覆盖「全部已评分作品」——含特征未取到、未进 50 样本者，否则这些作品
             // 在详情页拿不到显式评分锚（rating 查不到）→ 仍会塌到个位数。用完整评分表覆盖 ratedSubjectScores。
             val allRatedScores = rated.mapNotNull { c -> c.rating?.let { c.sourceItemId to it } }.toMap()
             val finalProfile = withMatchBranch(profile.withRatedScores(allRatedScores))
-            inputsKeyBase = com.acgcompass.domain.taste.TasteInputsKey.of(inputs)
+            inputsKeyBase = inputsKey
             profileState.value = finalProfile
-            startBacktest(inputs)
+            if (savedBacktest != null) useSavedBacktest(savedBacktest) else startBacktest(inputs, snapshotKey)
             if (networkBudget > 0) refreshProgressState.value = null
             finalProfile
         }
@@ -307,22 +324,23 @@ class TasteEngine @Inject constructor(
         return cached()
     }
 
-    private suspend fun buildWithImplicitSignals(
+    private suspend fun buildInputs(
         samples: List<TasteSample>,
         now: Long,
         calibrationPool: List<WorkFeature>,
         ratedIds: Set<String>,
-    ): Pair<AdvancedTasteProfile, com.acgcompass.domain.taste.TasteBuildInputs> {
-        val options = DivergenceOptions.DEFAULT
-        val inputs = com.acgcompass.domain.taste.TasteBuildInputs(
-            samples = samples,
-            now = now,
-            calibrationPool = calibrationPool,
-            tagOverrides = loadTagOverrides(),
-            implicitSignals = runCatchingCancellable { loadImplicitSignals(ratedIds, now) }.getOrDefault(emptyList()),
-            options = options,
-        )
-        val profile = buildProfile(
+    ): com.acgcompass.domain.taste.TasteBuildInputs = com.acgcompass.domain.taste.TasteBuildInputs(
+        samples = samples,
+        now = now,
+        calibrationPool = calibrationPool,
+        tagOverrides = loadTagOverrides(),
+        implicitSignals = runCatchingCancellable { loadImplicitSignals(ratedIds, now) }.getOrDefault(emptyList()),
+        options = DivergenceOptions.DEFAULT,
+    )
+
+    private fun buildFrom(inputs: com.acgcompass.domain.taste.TasteBuildInputs): AdvancedTasteProfile {
+        val options = inputs.options
+        return buildProfile(
             inputs.samples,
             inputs.now,
             inputs.calibrationPool,
@@ -333,7 +351,6 @@ class TasteEngine @Inject constructor(
             shadowOptions = DivergenceOptions.DEFAULT.takeIf { options == DivergenceOptions.LEGACY }
                 ?: DivergenceOptions.LEGACY,
         )
-        return profile to inputs
     }
 
     /**
@@ -362,14 +379,6 @@ class TasteEngine @Inject constructor(
         return ids.mapNotNull { id ->
             features[id]?.takeIf { it.isAnimeForTaste }?.let { ImplicitSignal(it, kinds.getValue(id)) }
         }
-    }
-
-    private fun statusSignal(status: String?): ImplicitSignal.Kind? = when (status) {
-        "想看" -> ImplicitSignal.Kind.WISH
-        "在看" -> ImplicitSignal.Kind.WATCHING
-        "搁置" -> ImplicitSignal.Kind.ON_HOLD
-        "抛弃" -> ImplicitSignal.Kind.DROPPED
-        else -> null
     }
 
     /**
@@ -832,30 +841,6 @@ class TasteEngine @Inject constructor(
         }
     }
 
-    /** 解析单条收藏的「评定时间」毫秒：优先 Bangumi `sourceUpdatedAt`，回退本地 `updatedAt`。 */
-    private fun timestampOf(c: UserCollectionEntity): Long = parseIsoMillis(c.sourceUpdatedAt) ?: c.updatedAt
-
-    private fun buildSamples(
-        rated: List<UserCollectionEntity>,
-        features: Map<String, WorkFeature>,
-    ): List<TasteSample> = rated.mapNotNull { collection ->
-        val feature = features[collection.sourceItemId] ?: return@mapNotNull null
-        TasteSample(
-            subjectId = collection.sourceItemId,
-            rating = collection.rating,
-            comment = collection.comment,
-            updatedAtMillis = timestampOf(collection),
-            feature = feature,
-        )
-    }
-
-    private fun parseIsoMillis(iso: String?): Long? {
-        val s = iso?.trim().orEmpty()
-        if (s.isEmpty()) return null
-        return runCatchingCancellable { OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
-            ?: runCatchingCancellable { Instant.parse(s).toEpochMilli() }.getOrNull()
-    }
-
     private companion object {
         /** 重建完多久再开始回测（毫秒）。 */
         const val BACKTEST_START_DELAY_MS: Long = 3_000
@@ -892,6 +877,36 @@ class TasteEngine @Inject constructor(
         /** 隐式信号回看窗口：半年前的滑动代表不了现在的兴趣。 */
         const val IMPLICIT_WINDOW_MS = 180L * 24 * 60 * 60 * 1000
     }
+}
+
+private fun statusSignal(status: String?): ImplicitSignal.Kind? = when (status) {
+    "想看" -> ImplicitSignal.Kind.WISH
+    "在看" -> ImplicitSignal.Kind.WATCHING
+    "搁置" -> ImplicitSignal.Kind.ON_HOLD
+    "抛弃" -> ImplicitSignal.Kind.DROPPED
+    else -> null
+}
+
+/** 解析单条收藏的「评定时间」毫秒：优先 Bangumi `sourceUpdatedAt`，回退本地 `updatedAt`。 */
+private fun timestampOf(c: UserCollectionEntity): Long = parseIsoMillis(c.sourceUpdatedAt) ?: c.updatedAt
+
+private fun buildSamples(rated: List<UserCollectionEntity>, features: Map<String, WorkFeature>): List<TasteSample> =
+    rated.mapNotNull { collection ->
+        val feature = features[collection.sourceItemId] ?: return@mapNotNull null
+        TasteSample(
+            subjectId = collection.sourceItemId,
+            rating = collection.rating,
+            comment = collection.comment,
+            updatedAtMillis = timestampOf(collection),
+            feature = feature,
+        )
+    }
+
+private fun parseIsoMillis(iso: String?): Long? {
+    val s = iso?.trim().orEmpty()
+    if (s.isEmpty()) return null
+    return runCatchingCancellable { OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
+        ?: runCatchingCancellable { Instant.parse(s).toEpochMilli() }.getOrNull()
 }
 
 private fun AdvancedTasteProfile.withRatedScores(scores: Map<String, Int>): AdvancedTasteProfile =

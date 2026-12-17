@@ -17,7 +17,9 @@ import com.acgcompass.core.network.SourceQuota
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.local.dao.RatingBackfillDao
 import com.acgcompass.data.tasks.TaskRunRecorder
+import com.acgcompass.data.tasks.recordingStop
 import com.acgcompass.domain.model.BackgroundTaskKind
+import com.acgcompass.domain.model.stopReasonText
 import com.acgcompass.domain.repository.WorkRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -50,10 +52,14 @@ class RatingBackfillWorker @AssistedInject constructor(
     private val backfillDao: RatingBackfillDao,
     private val sourceQuota: SourceQuota,
     private val recorder: TaskRunRecorder,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.RATING_BACKFILL) { work() }
+
     // 任何异常都只记为这次失败，下个周期再跑；开关关闭、另一个任务在跑、平台都在冷却时提前结束。
     @Suppress("TooGenericExceptionCaught", "ReturnCount")
-    override suspend fun doWork(): Result {
+    private suspend fun work(): Result {
         if (!settings.scoreDiffAutoBackfill.first()) return Result.success()
         // 另一个补评分任务正在跑（定时任务和立即补一批同时被排上）：这一次直接让给它。
         if (!RUN_GATE.tryLock()) return Result.success()
@@ -127,7 +133,7 @@ class RatingBackfillWorker @AssistedInject constructor(
     }
 
     private fun pausedSummary(progress: RatingBackfillRunner.Progress): String =
-        "查完 ${progress.done} 部后被系统暂停（${describeStopReason(stopReason)}），剩下的会自动接着查"
+        "查完 ${progress.done} 部后被系统暂停（${stopReasonText(stopReason)}），剩下的会自动接着查"
 
     private fun interruptedReason(progress: RatingBackfillRunner.Progress, error: CancellationException): String =
         "运行中被内部取消（${error.javaClass.simpleName}），已处理 ${progress.done} 部，剩下的下次继续"

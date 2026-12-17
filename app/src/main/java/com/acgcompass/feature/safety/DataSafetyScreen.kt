@@ -38,7 +38,11 @@ import com.acgcompass.data.backup.AutoBackupFile
 import com.acgcompass.data.backup.UpgradeBackupInfo
 
 @Composable
-fun DataSafetyRoute(onBack: () -> Unit, viewModel: DataSafetyViewModel = hiltViewModel()) {
+fun DataSafetyRoute(
+    onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
+    viewModel: DataSafetyViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -79,6 +83,7 @@ fun DataSafetyRoute(onBack: () -> Unit, viewModel: DataSafetyViewModel = hiltVie
                 upgradeLauncher.launch(backup.suggestedFileName)
             },
             onRestoreUpgradeBackup = viewModel::onRestoreUpgradeBackup,
+            onOpenDiagnostics = onOpenDiagnostics,
         ),
     )
 }
@@ -120,6 +125,7 @@ fun DataSafetyScreen(
             item(key = "upgrade") {
                 UpgradeBackupsCard(state.upgradeBackups, actions.onExportUpgradeBackup) { confirmRestoreUpgrade = it }
             }
+            item(key = "diagnostics") { DiagnosticsCard(actions.onOpenDiagnostics) }
         }
     }
     confirmRestoreAuto?.let { backup ->
@@ -264,6 +270,21 @@ private fun SafetyCard(title: String, content: @Composable () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
+        }
+    }
+}
+
+/** 诊断信息：和备份分开，只有运行情况和统计数字，发给开发者排查问题用。 */
+@Composable
+private fun DiagnosticsCard(onOpen: () -> Unit) {
+    SafetyCard("诊断信息") {
+        Text(
+            "遇到问题时可以导出一份诊断信息发给开发者：只有版本、运行情况和统计数字，不含收藏、账号和密钥，发送前能看到全文。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            FilledTonalButton(onClick = onOpen) { Text("导出诊断信息") }
         }
     }
 }

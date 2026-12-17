@@ -173,6 +173,10 @@ object DatabaseModule {
 
     @Provides
     @Singleton
+    fun provideTaskStopDao(db: AcgCompassDatabase): com.acgcompass.data.local.dao.TaskStopDao = db.taskStopDao()
+
+    @Provides
+    @Singleton
     fun providePredictionSnapshotDao(db: AcgCompassDatabase): com.acgcompass.data.local.dao.PredictionSnapshotDao =
         db.predictionSnapshotDao()
 

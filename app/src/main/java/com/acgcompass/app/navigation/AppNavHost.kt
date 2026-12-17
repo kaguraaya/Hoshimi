@@ -463,7 +463,13 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
     }
     composable(AppDestination.DataSafety.route) {
         MarkFirstRunSeen(com.acgcompass.domain.onboarding.FirstRunStep.BACKUP)
-        com.acgcompass.feature.safety.DataSafetyRoute(onBack = { navController.popBackOnce() })
+        com.acgcompass.feature.safety.DataSafetyRoute(
+            onBack = { navController.popBackOnce() },
+            onOpenDiagnostics = { navController.navigateOnce(AppDestination.Diagnostics.route) },
+        )
+    }
+    composable(AppDestination.Diagnostics.route) {
+        com.acgcompass.feature.diagnostics.DiagnosticsRoute(onBack = { navController.popBackOnce() })
     }
     composable(AppDestination.CacheManagement.route) {
         CacheManagementScreen(

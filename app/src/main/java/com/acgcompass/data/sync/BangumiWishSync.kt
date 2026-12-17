@@ -21,6 +21,7 @@ import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.dao.WorkDao
 import com.acgcompass.data.local.entity.UserCollectionEntity
 import com.acgcompass.data.remote.bangumi.BangumiRemoteDataSource
+import com.acgcompass.data.tasks.recordingStop
 import com.acgcompass.domain.model.SourceId
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -126,9 +127,9 @@ class BangumiWishSync @Inject constructor(
         }
     }
 
-    /** Bangumi 上还没收藏这部：标成想看。 */
+    /** Bangumi 上还没收藏这部（刚查过是 404）：直接新建成想看。 */
     private suspend fun addWish(workId: String, subjectId: Int): Outcome =
-        when (val write = bangumi.updateUserCollection(subjectId, type = BANGUMI_WISH)) {
+        when (val write = bangumi.updateUserCollection(subjectId, type = BANGUMI_WISH, remoteAbsent = true)) {
             is AppResult.Success -> Outcome.DONE.also { recordLocally(workId, subjectId) }
             is AppResult.Failure -> if (write.error is AppError.Unauthorized) Outcome.STOP else Outcome.RETRY
         }
@@ -181,6 +182,10 @@ class BangumiWishSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val wishSync: BangumiWishSync,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result = if (wishSync.pushPending()) Result.retry() else Result.success()
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.WISH_SYNC) { work() }
+
+    private suspend fun work(): Result = if (wishSync.pushPending()) Result.retry() else Result.success()
 }

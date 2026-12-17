@@ -1,5 +1,6 @@
 package com.acgcompass.data.sync
 
+import com.acgcompass.domain.model.stopReasonText
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
@@ -30,9 +31,9 @@ class BackgroundBatchResultTest : StringSpec({
     }
 
     "stop reasons from WorkManager read as plain explanations" {
-        describeStopReason(3) shouldBe "超过了系统给后台任务的运行时限"
-        describeStopReason(7) shouldBe "网络断开或切换"
-        describeStopReason(-512) shouldBe "系统没有给出原因"
+        stopReasonText(3) shouldBe "超过了系统给后台任务的运行时限"
+        stopReasonText(7) shouldBe "网络断开或切换"
+        stopReasonText(-512) shouldBe "系统没有给出原因"
     }
 
     "feature enrichment is stalled only when there was work and nothing got filled" {

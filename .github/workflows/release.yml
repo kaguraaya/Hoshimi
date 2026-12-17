@@ -29,7 +29,7 @@ jobs:
     env:
       EXPECTED_CERT_SHA256: 7e3f8d6c1d3604bd420c748a1f749b54a0603c7443586746557430435101e441
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.ref || github.sha }}
           fetch-depth: 0
@@ -53,14 +53,16 @@ jobs:
 
       - name: Set up JDK 21
         if: steps.version.outputs.publish != 'skip'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Gradle
         if: steps.version.outputs.publish != 'skip'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Prepare signing
         if: steps.version.outputs.publish != 'skip'

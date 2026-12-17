@@ -13,6 +13,7 @@ import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.DispatcherProvider
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.datastore.SettingsDataStore
+import com.acgcompass.data.tasks.recordingStop
 import com.acgcompass.domain.repository.BackupRepository
 import com.acgcompass.domain.repository.ImportReport
 import dagger.assisted.Assisted
@@ -151,8 +152,12 @@ class AutoBackupWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val manager: AutoBackupManager,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result = when (manager.backupNow()) {
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.AUTO_BACKUP) { work() }
+
+    private suspend fun work(): Result = when (manager.backupNow()) {
         is AppResult.Success -> Result.success()
         is AppResult.Failure -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
     }

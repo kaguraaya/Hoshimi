@@ -1,6 +1,7 @@
 package com.acgcompass.domain.taste
 
 import kotlin.math.abs
+import kotlinx.serialization.Serializable
 
 /** 建一次画像用到的全部输入；回测按同一份输入分折重建。 */
 data class TasteBuildInputs(
@@ -16,6 +17,7 @@ data class TasteBuildInputs(
  * 一部已评分作品的回测结果：建画像时不知道这部作品（5 折里它所在那一折被留出），再给它打分。
  * 匹配度保存原始部件和那一折的刻度，换分支时直接重算，不用重新回测。
  */
+@Serializable
 class BacktestEntry(
     val subjectId: String,
     val rating: Int,
