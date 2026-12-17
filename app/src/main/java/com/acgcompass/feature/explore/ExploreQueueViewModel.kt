@@ -179,7 +179,7 @@ class ExploreQueueViewModel @Inject constructor(
             candidates = withPreferences(scored, light, features, byId),
             model = model,
             batchSize = BATCH_SIZE,
-            // 在高分段里加权随机挑，每次进来的顺序不再和「为你排行」完全一样。
+            // 在高分段里加权随机挑，每次进来的顺序不再和「为你推荐」完全一样。
             random = kotlin.random.Random.Default,
             discoveryShare = prefs.discoveryShare,
         )

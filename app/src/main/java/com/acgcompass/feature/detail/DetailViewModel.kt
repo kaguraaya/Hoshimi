@@ -116,6 +116,15 @@ class DetailViewModel @Inject constructor(
         _recordMessage.value = null
     }
 
+    /** 口味匹配度和预计评分的依据是否展开（全局记住，所有作品共用）。 */
+    val predictionExpanded: StateFlow<Boolean> = detailInteractions.predictionDetailsExpanded
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun onTogglePredictionDetails() {
+        val next = !predictionExpanded.value
+        viewModelScope.launch { detailInteractions.setPredictionDetailsExpanded(next) }
+    }
+
     /** AI 匹配度分析按钮状态；初始为 [AiMatchUi.Idle]。 */
     private val _aiMatch = MutableStateFlow<AiMatchUi>(AiMatchUi.Idle)
     val aiMatch: StateFlow<AiMatchUi> = _aiMatch

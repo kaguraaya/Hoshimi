@@ -208,7 +208,7 @@ fun AppNavHost(
                 },
                 onOpenFirstRunStep = { destination ->
                     if (destination == com.acgcompass.domain.onboarding.FirstRunDestination.DISCOVER_RANKING) {
-                        // 和底栏「发现 → 为你排行」是同一个页面。
+                        // 和底栏「发现 → 为你推荐」是同一个页面。
                         com.acgcompass.feature.discover.DiscoverTabRequest.request(
                             com.acgcompass.feature.discover.DiscoverTab.TASTE,
                         )
@@ -234,6 +234,12 @@ fun AppNavHost(
         }
         composable(AppDestination.VisualNovels.route) {
             com.acgcompass.feature.visualnovel.VisualNovelRoute(
+                onBack = { navController.popBackOnce() },
+                onOpenWork = { workId -> navController.navigateOnce(detailRoute(workId)) },
+            )
+        }
+        composable(AppDestination.QuickRate.route) {
+            com.acgcompass.feature.quickrate.QuickRateRoute(
                 onBack = { navController.popBackOnce() },
                 onOpenWork = { workId -> navController.navigateOnce(detailRoute(workId)) },
             )
@@ -539,7 +545,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
             onOpenSettings = { navController.navigateOnce(AppDestination.Settings.route) },
             onOpenManualReview = { navController.navigateOnce(AppDestination.TagManualReview.route) },
             onOpenRanking = { navController.navigateOnce(AppDestination.TasteRanking.route) },
-            onRateWorks = { navController.navigateOnce(AppDestination.Discover.route) },
+            onRateWorks = { navController.navigateOnce(AppDestination.QuickRate.route) },
         )
     }
     composable(AppDestination.WatchReport.route) {

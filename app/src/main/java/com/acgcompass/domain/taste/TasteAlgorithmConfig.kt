@@ -22,25 +22,21 @@ enum class TasteMatchBranch(
     STANDARD(
         key = "standard",
         label = "常规",
-        description = "平衡：口味为主，少量参考口碑；很可能打 9 分以上的作品略往上给。" +
-            "分数按你自己看过的作品定刻度（75 ≈ 你看过的作品的平均水平）。适合大多数人",
+        description = "口味为主，参考一点口碑。适合大多数人。",
         ratingScale = 1.0,
         ratingSpread = 1.0,
     ),
     CONSERVATIVE(
         key = "conservative",
         label = "保守",
-        description = "口碑兜底：口味为主，但口碑差的作品不给高分；分数往中间收，少给极端分。" +
-            "预计评分也往你的平均分收、更靠近社区评价，很少说 9 分或 6 分以下。适合不想踩雷、希望高分更稳的人",
+        description = "分数更稳：口碑差的作品不给高分，很少给 9 分以上或 6 分以下。适合不想踩雷的人。",
         ratingScale = CONSERVATIVE_RATING_SCALE,
         ratingSpread = CONSERVATIVE_RATING_SPREAD,
     ),
     AGGRESSIVE(
         key = "aggressive",
         label = "激进",
-        description = "敢给：口味和口碑的比重同常规，但很可能是你 9 分以上的作品直接给到 90 以上，两端放开、" +
-            "不对口的敢给 50 以下；预计评分也两端放开，喜欢的更敢说 9 分，不对口的更敢说 6 分以下。" +
-            "适合想让真正喜欢的作品一眼冒出来的人",
+        description = "分数拉得更开：特别对口味的给高分，不对口味的给低分。适合想一眼找到心头好的人。",
         ratingScale = AGGRESSIVE_RATING_SCALE,
         ratingSpread = AGGRESSIVE_RATING_SPREAD,
     ),

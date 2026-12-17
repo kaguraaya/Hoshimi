@@ -2,7 +2,7 @@ package com.acgcompass.domain.taste
 
 /**
  * 排序用的轻量分：和完整打分（[ComputeTasteMatchUseCase]，`withReasons = false`）的分数完全相同，只是不带推荐理由。
- * 为你排行的整库排序、探索队列和今晚看什么的粗排共用；画像输入没变时可以存盘、跨重启复用。
+ * 为你推荐的整库排序、探索队列和今晚看什么的粗排共用；画像输入没变时可以存盘、跨重启复用。
  *
  * @property score 口味匹配度（0–100）。
  * @property satisfaction 预计满意度（0–100），探索队列排序用。

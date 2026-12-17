@@ -66,7 +66,10 @@ data class TasteRanking(
     val poolSize: Int,
     val computedAt: Long,
     val unratedCount: Int = poolSize,
-)
+) {
+    /** 作品库里还有没评过分、没排进 [items] 的作品：往下滑可以接着排。 */
+    val hasMore: Boolean get() = items.count { it.myRating == null } < unratedCount
+}
 
 /**
  * 口味匹配度排行：本地作品库里没评过分的作品按匹配度排序，不联网。
@@ -78,6 +81,12 @@ interface TasteRankingRepository {
 
     /** 上次算好的结果（内存里没有就读本地文件），不重新计算；从没算过时为 null。用来打开页面先显示。 */
     suspend fun lastResult(): TasteRanking?
+
+    /**
+     * 往下多排一批没评过分的作品（已经算过的不重算），返回更长的结果；不联网。
+     * 没有更多可排、或还没排过时返回上次的结果。
+     */
+    suspend fun loadMore(): TasteRanking?
 
     /** 作品库现状：能参与排行的动画数、已在作品库里但还缺资料（标签）的部数。 */
     suspend fun poolStatus(): LocalPoolStatus

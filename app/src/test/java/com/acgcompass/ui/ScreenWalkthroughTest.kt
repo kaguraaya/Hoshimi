@@ -221,7 +221,7 @@ class ScreenWalkthroughTest {
                 )
             }
         }
-        compose.onNodeWithText("当前：均衡（默认）。平常的排序。").assertIsDisplayed()
+        compose.onNodeWithText("当前：均衡（默认）。默认推荐。").assertIsDisplayed()
         compose.onNodeWithText("社区低估").performClick()
         assertTrue(prefs.underrated)
         assertEquals(2, prefs.taste)
@@ -238,6 +238,7 @@ class ScreenWalkthroughTest {
         assertEquals(3, prefs.obscurity)
         compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
             .performScrollToNode(androidx.compose.ui.test.hasText("恢复默认"))
+        shot("recommend-preferences-bottom")
         compose.onNodeWithText("恢复默认").performClick()
         assertTrue(prefs.isDefault)
     }

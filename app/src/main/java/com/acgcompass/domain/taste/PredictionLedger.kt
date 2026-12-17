@@ -49,7 +49,30 @@ data class LedgerEntry(
     val matchScore: Int,
     val actual: Int,
     val profileSize: Int,
+    /** 记下这条预测的时间（毫秒）。 */
+    val createdAt: Long = 0L,
 )
+
+/**
+ * 画像页的对账：每部作品取评分前最早记下的那次预计（用户当时在详情页或探索队列看到的），
+ * 和后来的实际评分比。之后画像怎么变都不改这些数，所以它们相当于一次天然的盲测。
+ *
+ * @property count 能对账的作品数（评分前记过预计评分、后来打了分）。
+ * @property withinOne 其中预计和实际相差不超过 [TOLERANCE] 分的部数。
+ * @property mae 平均差多少分；没有作品时为 `null`。
+ */
+data class LedgerReconciliation(val count: Int, val withinOne: Int, val mae: Double?) {
+    /** 相差在 1 分以内的比例；作品少于 [MIN_SAMPLES] 部时不给（几部作品的比例起伏太大）。 */
+    val withinOneShare: Double? get() = if (count >= MIN_SAMPLES) withinOne.toDouble() / count else null
+
+    /** 还差几部才显示比例。 */
+    val missing: Int get() = (MIN_SAMPLES - count).coerceAtLeast(0)
+
+    companion object {
+        const val MIN_SAMPLES = 10
+        const val TOLERANCE = 1.0
+    }
+}
 
 /** 一个模型版本在账本上的事前表现。 */
 data class LedgerVersionStats(
@@ -81,9 +104,29 @@ data class LedgerPairedComparison(
 object PredictionLedgerReport {
     private const val MIN_RANK_SAMPLES = 5
 
+    /** 浮点误差：预计 7.0、实际 8 这类刚好差 1 分的也算「1 分以内」。 */
+    private const val EPSILON = 1e-9
+
     fun byVersion(entries: List<LedgerEntry>): List<LedgerVersionStats> =
         entries.groupBy { it.modelVersion }.map { (version, rows) -> stats(version, rows) }
             .sortedByDescending { it.count }
+
+    /**
+     * 画像页对账：每部作品只算一次，取最早的那条有预计评分的记录（同一时刻记了主模型和对照模型时，
+     * 取先写入的主模型，调用方按写入顺序传入）。
+     */
+    fun reconcile(entries: List<LedgerEntry>): LedgerReconciliation {
+        val first = entries.filter { it.predicted != null }
+            .groupBy { it.workId }
+            .values.map { rows -> rows.minBy { it.createdAt } }
+        if (first.isEmpty()) return LedgerReconciliation(0, 0, null)
+        val errors = first.map { abs(it.predicted!! - it.actual) }
+        return LedgerReconciliation(
+            count = first.size,
+            withinOne = errors.count { it <= LedgerReconciliation.TOLERANCE + EPSILON },
+            mae = errors.average(),
+        )
+    }
 
     fun paired(entries: List<LedgerEntry>, baseVersion: String, otherVersion: String): LedgerPairedComparison {
         val base = entries.filter { it.modelVersion == baseVersion && it.predicted != null }.associateBy { it.workId }

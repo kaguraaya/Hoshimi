@@ -27,7 +27,7 @@ interface PredictionSnapshotDao {
     @Query(
         "SELECT p.*, c.rating AS actualRating, c.updatedAt AS ratedAt, c.sourceUpdatedAt AS ratedAtIso " +
             "FROM prediction_snapshots p JOIN user_collections c ON c.sourceItemId = p.workId " +
-            "WHERE c.rating IS NOT NULL AND c.source = 'BANGUMI'",
+            "WHERE c.rating IS NOT NULL AND c.source = 'BANGUMI' ORDER BY p.createdAt, p.id",
     )
     suspend fun reconciled(): List<ReconciledPredictionRow>
 

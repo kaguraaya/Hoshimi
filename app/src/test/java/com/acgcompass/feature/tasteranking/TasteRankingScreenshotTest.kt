@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.acgcompass.core.designsystem.AcgCompassTheme
@@ -19,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** 口味排行页截图，只出图供人工检查。 */
+/** 「为你推荐」页截图，只出图供人工检查。 */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-420dpi")
@@ -61,5 +63,45 @@ class TasteRankingScreenshotTest {
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/taste-ranking.png")
+    }
+
+    /** 作品库里的都排完、也都显示了：最下面说一声，给补充作品库的按钮。 */
+    @Test
+    fun rankingEnd() {
+        val titles = listOf("夏日重现", "孤独摇滚！", "葬送的芙莉莲", "迷宫饭")
+        val items = (1..4).map { i ->
+            TasteRankItem(
+                subjectId = "$i",
+                title = titles[i - 1],
+                coverUrl = null,
+                year = 2020 + i,
+                format = WorkFormat.TV,
+                finished = true,
+                score = 80 - i * 3,
+                predictedRating = 7.8 - i * 0.2,
+                reason = null,
+                ownership = null,
+            )
+        }
+        var loadMoreCalls = 0
+        val state = TasteRankingUiState(loading = false, ranking = TasteRanking(items, 4, 0, unratedCount = 4))
+        compose.setContent {
+            AcgCompassTheme(darkTheme = true, dynamicColor = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    TasteRankingContent(
+                        state,
+                        TasteRankingActions(onLoadMore = { loadMoreCalls += 1 }),
+                        PaddingValues(16.dp),
+                        0.dp,
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("作品库里的作品都排完了").assertIsDisplayed()
+        compose.onNodeWithText("从 Bangumi 补充 1000 部，接着往下排").assertIsDisplayed()
+        // 一屏放得下整个列表：已经到底，会请求加载（视图模型发现没有更多时什么也不做）。
+        org.junit.Assert.assertEquals(1, loadMoreCalls)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/taste-ranking-end.png")
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,12 +46,12 @@ import com.acgcompass.core.ui.ScreenContentPadding
 import com.acgcompass.domain.taste.PoolExpansion
 import com.acgcompass.domain.taste.WorkFormat
 
-/** 口味排行的独立页面（从口味画像页进入）。 */
+/** 「为你推荐」的独立页面（从口味画像页进入）。 */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TasteRankingRoute(onBack: () -> Unit, onOpenWork: (String) -> Unit) {
     AcgScreenScaffold(
-        title = "口味排行",
+        title = "为你推荐",
         navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
         },
@@ -63,7 +64,7 @@ fun TasteRankingRoute(onBack: () -> Unit, onOpenWork: (String) -> Unit) {
     }
 }
 
-/** 口味排行列表（发现页「为你排行」分区和独立页面共用）。下拉重新计算。 */
+/** 「为你推荐」列表（发现页分区和独立页面共用）。下拉重新计算，滑到底接着往下排。 */
 @Composable
 fun TasteRankingBoard(
     onOpenWork: (String) -> Unit,
@@ -91,6 +92,7 @@ fun TasteRankingBoard(
             onExpandPool = viewModel::onExpandPool,
             onToggleFilters = viewModel::onToggleFilters,
             onDismissHint = viewModel::onDismissHint,
+            onLoadMore = viewModel::onLoadMore,
         ),
         contentPadding = contentPadding,
         indicatorTopPadding = indicatorTopPadding,
@@ -108,6 +110,7 @@ data class TasteRankingActions(
     val onExpandPool: () -> Unit = {},
     val onToggleFilters: () -> Unit = {},
     val onDismissHint: () -> Unit = {},
+    val onLoadMore: () -> Unit = {},
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -124,8 +127,12 @@ fun TasteRankingContent(
         indicatorTopPadding = indicatorTopPadding,
         modifier = Modifier.fillMaxSize(),
     ) {
+        val listState = rememberLazyListState()
+        val visible = state.visible
+        LoadMoreWhenNearEnd(listState, visible.size, actions.onLoadMore)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -136,12 +143,13 @@ fun TasteRankingContent(
                 }
                 else -> {
                     item(key = "header") { Header(state, actions) }
-                    if (state.visible.isEmpty()) {
+                    if (visible.isEmpty() && !state.loadingMore) {
                         item(key = "empty") { Hint("没有符合条件的作品", "放宽一下筛选条件试试。") }
                     }
-                    itemsIndexed(state.visible, key = { _, item -> item.subjectId }) { index, item ->
+                    itemsIndexed(visible, key = { _, item -> item.subjectId }) { index, item ->
                         RankRow(index + 1, item) { actions.onOpenWork(item.subjectId) }
                     }
+                    item(key = "footer") { RankListFooter(state, actions.onExpandPool) }
                 }
             }
         }
@@ -206,7 +214,7 @@ private fun Header(state: TasteRankingUiState, actions: TasteRankingActions) {
         state.expansion?.takeIf { it.running }?.let { ExpansionProgress(it) }
         state.pool?.missingFeatures?.takeIf { it > 0 }?.let { missing ->
             Text(
-                "作品库里还有 $missing 部在后台补标签，补完会自动加入排行。",
+                "作品库里还有 $missing 部在后台补标签，补完会自动加入推荐。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
             )

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +34,7 @@ internal fun DecisionSection(
     modifier: Modifier = Modifier,
     aiMatch: AiMatchUi = AiMatchUi.Idle,
     onAnalyzeMatchWithAi: () -> Unit = {},
+    details: PredictionDetails = PredictionDetails(),
 ) {
     SectionCard(title = "决策助手", modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -42,6 +42,7 @@ internal fun DecisionSection(
                 tasteMatch = decision.tasteMatch,
                 aiMatch = aiMatch,
                 onAnalyzeMatchWithAi = onAnalyzeMatchWithAi,
+                details = details,
             )
             // 补番优先级（可解释：综合口味/社区/补完成本/情绪风险）。
             if (decision.priorityLevel != null) {
@@ -114,6 +115,7 @@ internal fun TasteMatchBlock(
     modifier: Modifier = Modifier,
     aiMatch: AiMatchUi = AiMatchUi.Idle,
     onAnalyzeMatchWithAi: () -> Unit = {},
+    details: PredictionDetails = PredictionDetails(),
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -135,94 +137,10 @@ internal fun TasteMatchBlock(
         }
         // AI 分析完成后主数值换成 AI 的结果，内置算法的数值在下方保留一行；否则展示内置算法的结果。
         if (aiMatch is AiMatchUi.Result) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text = "AI 评估", style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    text = aiMatch.matchPercentText,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            LinearProgressIndicator(progress = { aiMatch.fraction }, modifier = Modifier.fillMaxWidth())
-            AiPredictionExtras(aiMatch)
-            aiMatch.likedReasons.forEach { Text(text = "+ $it", style = MaterialTheme.typography.bodySmall) }
-            aiMatch.riskReasons.forEach {
-                Text(
-                    text = "- $it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = "${aiMatch.confidenceText} · 由 AI 分析得出",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LocalEstimateLine(tasteMatch)
+            AiMatchSummary(aiMatch, tasteMatch)
         } else {
             when (tasteMatch) {
-                is TasteMatchUiModel.Available -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = tasteMatch.qualitativeText,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = tasteMatch.percentText,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = { tasteMatch.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    // 分维度贡献理由（+ 命中 / − 拉低），正负分色，逐条展示可解释性。
-                    tasteMatch.reasons.forEach { r ->
-                        Text(
-                            text = (if (r.positive) "+ " else "− ") + r.text,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (r.positive) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                    if (tasteMatch.reason.isNotBlank()) {
-                        Text(
-                            text = tasteMatch.reason,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    tasteMatch.backtestText?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    tasteMatch.prediction?.let { RatingPredictionBlock(it) }
-                    // 置信度文案（独立展示，不塞进理由长句）。
-                    tasteMatch.confidenceText?.let { conf ->
-                        Text(
-                            text = conf,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                is TasteMatchUiModel.Available -> LocalMatchContent(tasteMatch, details)
 
                 is TasteMatchUiModel.Unavailable -> {
                     // 未生成或样本不足时不显示推测分数，并给出具体原因。
@@ -356,7 +274,7 @@ internal fun ReasonsBlock(title: String, reasons: List<String>, modifier: Modifi
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RatingPredictionBlock(prediction: RatingPredictionUi) {
+internal fun RatingPredictionBlock(prediction: RatingPredictionUi, expanded: Boolean = true) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -371,28 +289,30 @@ internal fun RatingPredictionBlock(prediction: RatingPredictionUi) {
                 PredictionStat(label = "社区评分", value = prediction.communityText ?: "—")
                 PredictionStat(label = "你的均分", value = prediction.userMeanText)
             }
-            PredictionSummaryLines(prediction)
+            if (expanded) PredictionSummaryLines(prediction)
             if (prediction.chanceBuckets.isNotEmpty()) ChanceDistribution(prediction.chanceBuckets)
-            if (prediction.readingGuide.isNotEmpty()) PredictionReadingGuide(prediction.readingGuide)
-            Text(
-                text = prediction.communitySummary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (prediction.factors.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    prediction.factors.forEach { factor ->
-                        com.acgcompass.core.designsystem.TagPill(
-                            text = factor.text,
-                            tone = if (factor.positive) {
-                                com.acgcompass.core.designsystem.TagPillTone.Primary
-                            } else {
-                                com.acgcompass.core.designsystem.TagPillTone.Neutral
-                            },
-                        )
+            if (expanded) {
+                if (prediction.readingGuide.isNotEmpty()) PredictionReadingGuide(prediction.readingGuide)
+                Text(
+                    text = prediction.communitySummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (prediction.factors.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        prediction.factors.forEach { factor ->
+                            com.acgcompass.core.designsystem.TagPill(
+                                text = factor.text,
+                                tone = if (factor.positive) {
+                                    com.acgcompass.core.designsystem.TagPillTone.Primary
+                                } else {
+                                    com.acgcompass.core.designsystem.TagPillTone.Neutral
+                                },
+                            )
+                        }
                     }
                 }
             }

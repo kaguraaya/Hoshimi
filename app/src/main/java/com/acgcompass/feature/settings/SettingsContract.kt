@@ -253,6 +253,8 @@ data class PrivacyCardState(
     val aiConfigured: Boolean = false,
     /** 口味匹配度分支（[com.acgcompass.domain.taste.TasteMatchBranch.key]）。 */
     val tasteMatchBranch: String = "standard",
+    /** 换到别的分支后预计评分会变的部数；还没算出来或算不出来时为 null。 */
+    val branchShifts: com.acgcompass.domain.taste.BranchShifts? = null,
 )
 
 /**

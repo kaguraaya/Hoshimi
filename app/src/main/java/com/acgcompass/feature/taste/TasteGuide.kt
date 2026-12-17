@@ -70,6 +70,23 @@ private fun GuideItems() {
     }
 }
 
+/** 评分样本还不到能看回测的部数时，在画像页顶部给一个快速评分的入口。 */
+@Composable
+internal fun QuickRateCard(sampleCount: Int, onRateWorks: () -> Unit) {
+    PrismCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("评分样本还少", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                "现在有 $sampleCount 部。评满 ${FirstRunTasks.PREDICTION_MIN_RATED} 部能看到「预计你会打几分」，" +
+                    "评满 ${FirstRunTasks.BACKTEST_MIN_RATED} 部能看到算法对你准不准。在快速评分里点分数就行。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(onClick = onRateWorks, modifier = Modifier.fillMaxWidth()) { Text("快速评分") }
+        }
+    }
+}
+
 /** 还没有画像时：说明怎么开始，两条路都给（自己评分 / 从 Bangumi 导入）。 */
 @Composable
 internal fun TasteProfileEmpty(onRateWorks: () -> Unit, onImportData: () -> Unit, modifier: Modifier = Modifier) {
@@ -85,7 +102,7 @@ internal fun TasteProfileEmpty(onRateWorks: () -> Unit, onImportData: () -> Unit
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = onRateWorks) { Text("去找看过的动画评分") }
+        Button(onClick = onRateWorks) { Text("快速给看过的动画打分") }
         FilledTonalButton(onClick = onImportData) { Text("已经在 Bangumi 上记过？导入评分") }
         TasteGuideCard()
     }

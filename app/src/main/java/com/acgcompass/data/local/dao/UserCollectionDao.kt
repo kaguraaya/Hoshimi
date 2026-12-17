@@ -28,10 +28,16 @@ interface UserCollectionDao {
     @Query("SELECT COUNT(*) FROM user_collections")
     suspend fun count(): Int
 
-    /** 打过分的动画部数（新手任务的进度；口味模型只用动画）。 */
+    /**
+     * 打过分的动画部数（新手任务的进度；口味模型只用动画）。作品表里还没有、只在作品资料池里的条目
+     * （快速评分评的排行条目）按资料里的类型算，和口味模型的口径一致。
+     */
     @Query(
-        "SELECT COUNT(*) FROM user_collections uc JOIN works w ON w.id = uc.localWorkId " +
-            "WHERE uc.rating IS NOT NULL AND uc.rating > 0 AND w.mediaType = 'ANIME'",
+        "SELECT COUNT(*) FROM user_collections uc " +
+            "LEFT JOIN works w ON w.id = uc.localWorkId " +
+            "LEFT JOIN work_features f ON f.subjectId = uc.sourceItemId " +
+            "WHERE uc.rating IS NOT NULL AND uc.rating > 0 AND (w.mediaType = 'ANIME' OR " +
+            "(w.id IS NULL AND f.subjectId IS NOT NULL AND (f.mediaType IS NULL OR f.mediaType = 'ANIME')))",
     )
     fun observeRatedAnimeCount(): kotlinx.coroutines.flow.Flow<Int>
 

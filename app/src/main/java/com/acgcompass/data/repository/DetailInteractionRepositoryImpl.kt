@@ -56,6 +56,12 @@ class DetailInteractionRepositoryImpl @Inject constructor(
         runCatchingCancellable { outboxScheduler.enqueue() }
     }
 
+    override val predictionDetailsExpanded: Flow<Boolean> = settings.detailPredictionExpanded
+
+    override suspend fun setPredictionDetailsExpanded(expanded: Boolean) {
+        settings.setDetailPredictionExpanded(expanded)
+    }
+
     override suspend fun trashPersonalRecord(workId: String, batchId: String): Boolean =
         localTrash.trashCollection(workId, com.acgcompass.domain.model.TrashReason.LOCAL, batchId)
 

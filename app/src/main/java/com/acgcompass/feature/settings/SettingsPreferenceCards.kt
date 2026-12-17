@@ -34,11 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.acgcompass.core.designsystem.FlatDivider
 import com.acgcompass.core.designsystem.FlatFilterChip
-import com.acgcompass.core.designsystem.OptionList
 import com.acgcompass.core.designsystem.PrismCard
 import com.acgcompass.data.datastore.ThemeMode
 import com.acgcompass.domain.model.ThemePreset
-import com.acgcompass.domain.taste.TasteMatchBranch
 
 internal val ThemeModeOptions: List<Pair<String, ThemeMode>> = listOf(
     "跟随系统" to ThemeMode.SYSTEM,
@@ -226,26 +224,14 @@ internal fun AutoSyncSettings(card: PrivacyCardState, actions: SettingsActions) 
 @Composable
 internal fun RecommendationSettings(card: PrivacyCardState, actions: SettingsActions) {
     RecommendPreferencesEntry(actions)
-    val branch = TasteMatchBranch.fromKey(card.tasteMatchBranch)
-    OptionList(
-        title = "口味匹配度算法",
-        options = TasteMatchBranch.entries,
-        selected = branch,
-        label = { it.label },
-        onSelect = { actions.onSetTasteMatchBranch(it.key) },
-    )
-    Text(
-        text = branch.description,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    TasteBranchPicker(card, actions)
     FlatDivider()
     Text(
-        text = "「今晚看什么」只推荐社区均分 ≥ 下限、且口味匹配度 ≥ 阈值的作品；阈值越高越严格（结果可能更少）。",
+        text = "「今晚看什么」只推荐社区评分和口味匹配度都达到下面要求的作品；要求越高，推荐越少。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Text(text = "推荐最低社区分", style = MaterialTheme.typography.bodyMedium)
+    Text(text = "最低社区分", style = MaterialTheme.typography.bodyMedium)
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -258,7 +244,7 @@ internal fun RecommendationSettings(card: PrivacyCardState, actions: SettingsAct
             )
         }
     }
-    Text(text = "口味匹配度阈值（低于则不推）", style = MaterialTheme.typography.bodyMedium)
+    Text(text = "最低口味匹配度", style = MaterialTheme.typography.bodyMedium)
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -287,7 +273,7 @@ internal fun RecommendationSettings(card: PrivacyCardState, actions: SettingsAct
 private fun RecommendPreferencesEntry(actions: SettingsActions) {
     SettingsSummaryRow(
         title = "推荐偏好",
-        statusText = "探索队列和今晚看什么看重什么：口味、口碑、新番、冷门，或专找社区低估的作品",
+        statusText = "调整探索队列和「今晚看什么」更偏向口味、口碑、新番还是冷门",
         lastTestedAtText = null,
         onClick = actions.onOpenRecommendPreferences,
     )

@@ -5,7 +5,9 @@ import com.acgcompass.data.local.dao.PredictionSnapshotDao
 import com.acgcompass.data.local.dao.ReconciledPredictionRow
 import com.acgcompass.data.local.entity.PredictionSnapshotEntity
 import com.acgcompass.domain.taste.LedgerEntry
+import com.acgcompass.domain.taste.LedgerReconciliation
 import com.acgcompass.domain.taste.PredictionContext
+import com.acgcompass.domain.taste.PredictionLedgerReport
 import com.acgcompass.domain.taste.TasteModelVersion
 import java.time.OffsetDateTime
 import java.util.concurrent.atomic.AtomicInteger
@@ -65,6 +67,9 @@ class PredictionLedgerRecorder @Inject constructor(
 
     suspend fun count(): Int = runCatchingCancellable { dao.count() }.getOrDefault(0)
 
+    /** 画像页对账：评分前的预计和后来的实际评分相差多少。 */
+    suspend fun reconciliation(): LedgerReconciliation = PredictionLedgerReport.reconcile(reconciled())
+
     private fun ratedAfterPrediction(row: ReconciledPredictionRow): Boolean {
         val ratedAt = row.ratedAtIso?.let { iso ->
             runCatchingCancellable { OffsetDateTime.parse(iso).toInstant().toEpochMilli() }.getOrNull()
@@ -82,6 +87,7 @@ class PredictionLedgerRecorder @Inject constructor(
         matchScore = matchScore,
         actual = actualRating,
         profileSize = profileSize,
+        createdAt = createdAt,
     )
 
     private companion object {

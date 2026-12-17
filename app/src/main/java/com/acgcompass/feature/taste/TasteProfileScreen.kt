@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import com.acgcompass.domain.taste.TagClassificationPhase
 import com.acgcompass.domain.taste.TagClassificationState
 import com.acgcompass.domain.taste.TagClassifyProgress
 import com.acgcompass.domain.taste.TagDimensionSummary
+import com.acgcompass.domain.taste.TasteBacktest
 import com.acgcompass.domain.taste.TasteCategory
 import com.acgcompass.domain.taste.TasteLocalAnalysisPhase
 import com.acgcompass.domain.taste.TasteLocalAnalysisState
@@ -74,6 +76,7 @@ fun TasteProfileRoute(
     val tagClassifyProgress by viewModel.tagClassifyProgress.collectAsStateWithLifecycle()
     val advancedProfile by viewModel.advancedProfile.collectAsStateWithLifecycle()
     val backtest by viewModel.backtest.collectAsStateWithLifecycle()
+    val reconciliation by viewModel.reconciliation.collectAsStateWithLifecycle()
     val dimensionSummary by viewModel.dimensionSummary.collectAsStateWithLifecycle()
     val processingSummary by viewModel.processingSummary.collectAsStateWithLifecycle()
     val classificationState by viewModel.classificationState.collectAsStateWithLifecycle()
@@ -102,6 +105,7 @@ fun TasteProfileRoute(
         // 12 维引擎画像，供画像页展示更丰富的维度 / 组合 / 概况。
         advancedProfile = advancedProfile,
         backtest = backtest,
+        reconciliation = reconciliation,
         // AI 升维效果摘要（把多少兜底为「题材」的标签细化到了哪些精确维度）。
         dimensionSummary = dimensionSummary,
         processingSummary = processingSummary,
@@ -134,6 +138,7 @@ fun TasteProfileScreen(
     tagClassifyProgress: TagClassifyProgress? = null,
     advancedProfile: AdvancedTasteProfile? = null,
     backtest: com.acgcompass.domain.taste.TasteBacktest? = null,
+    reconciliation: com.acgcompass.domain.taste.LedgerReconciliation? = null,
     dimensionSummary: TagDimensionSummary? = null,
     processingSummary: TasteProcessingSummary? = null,
     manualReviewCount: Int = 0,
@@ -154,8 +159,11 @@ fun TasteProfileScreen(
             }
         },
         actions = {
+            IconButton(onClick = onRateWorks) {
+                Icon(Icons.Outlined.StarOutline, contentDescription = "快速评分")
+            }
             IconButton(onClick = onOpenRanking) {
-                Icon(Icons.Outlined.Leaderboard, contentDescription = "口味排行")
+                Icon(Icons.Outlined.Leaderboard, contentDescription = "为你推荐")
             }
         },
     ) { innerPadding ->
@@ -187,6 +195,9 @@ fun TasteProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 TasteGuideCard()
+                advancedProfile?.takeIf { it.sampleCount < TasteBacktest.MIN_RATED }?.let {
+                    QuickRateCard(it.sampleCount, onRateWorks)
+                }
                 // 把「重新分析」「AI 升维分类」两个操作理清进同一张「分析与优化」卡片；按钮只保留短标签、
                 // 长说明使用辅助文本，进度条紧跟对应操作。
                 SectionCard("分析与优化") {
@@ -373,6 +384,7 @@ fun TasteProfileScreen(
                 advancedProfile?.takeIf { it.isUsable }?.let { adv ->
                     ProfileOverviewSection(adv)
                     if (adv.tasteFit != null) TasteBacktestSection(adv.matchBranch, backtest)
+                    if (adv.divergence != null) reconciliation?.let { PredictionReconciliationSection(it) }
                 }
             }
         }

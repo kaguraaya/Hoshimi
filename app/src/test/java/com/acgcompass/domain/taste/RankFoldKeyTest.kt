@@ -4,7 +4,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 
-/** 为你排行里同一系列只留一部：剧场版、续作、副标题折叠到同一个键，不同作品不误折。 */
+/** 为你推荐里同一系列只留一部：剧场版、续作、副标题折叠到同一个键，不同作品不误折。 */
 class RankFoldKeyTest : StringSpec({
     "movies, sequels and subtitles of one series share a key" {
         rankFoldKey("剧场版 魔法少女小圆 [前篇] 起始的物语") shouldBe rankFoldKey("魔法少女小圆")

@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.core.ui.Cta
 import com.acgcompass.core.ui.UiState
+import com.acgcompass.data.taste.PredictionLedgerRecorder
 import com.acgcompass.domain.model.TasteProfile
 import com.acgcompass.domain.repository.TasteProfileRepository
 import com.acgcompass.domain.taste.AdvancedTasteProfile
+import com.acgcompass.domain.taste.LedgerReconciliation
 import com.acgcompass.domain.taste.TagClassificationController
 import com.acgcompass.domain.taste.TagClassificationResult
 import com.acgcompass.domain.taste.TagClassifyProgress
@@ -42,6 +44,7 @@ class TasteProfileViewModel @Inject constructor(
     private val repository: TasteProfileRepository,
     private val analysisController: TasteAnalysisController,
     private val tagClassificationController: TagClassificationController,
+    private val predictionLedger: PredictionLedgerRecorder,
 ) : ViewModel() {
 
     private val _message = MutableStateFlow<String?>(null)
@@ -93,6 +96,10 @@ class TasteProfileViewModel @Inject constructor(
     private val _processingSummary = MutableStateFlow<TasteProcessingSummary?>(null)
     val processingSummary: StateFlow<TasteProcessingSummary?> = _processingSummary.asStateFlow()
 
+    /** 评分前的预计准不准（预测账本对账）；还没读出来时为 null。 */
+    private val _reconciliation = MutableStateFlow<LedgerReconciliation?>(null)
+    val reconciliation: StateFlow<LedgerReconciliation?> = _reconciliation.asStateFlow()
+
     init {
         viewModelScope.launch {
             advancedProfile
@@ -101,6 +108,8 @@ class TasteProfileViewModel @Inject constructor(
                 .collect { snapshot ->
                     if (snapshot != null) refreshPendingTagCount()
                     if (snapshot != null) refreshProcessingSummary()
+                    // 评分有变化画像就会重建：这时也重新对账，刚打的分马上算进去。
+                    if (snapshot != null) refreshReconciliation()
                 }
         }
         viewModelScope.launch {
@@ -211,6 +220,7 @@ class TasteProfileViewModel @Inject constructor(
     fun onScreenOpened() {
         refreshDimensionSummary()
         refreshProcessingSummary()
+        refreshReconciliation()
         if (_importing.value) return
         viewModelScope.launch {
             runCatchingCancellable { analysisController.ensureCurrentProfile() }
@@ -218,6 +228,10 @@ class TasteProfileViewModel @Inject constructor(
             refreshProcessingSummary()
             refreshDimensionSummary()
         }
+    }
+
+    private fun refreshReconciliation() {
+        viewModelScope.launch { _reconciliation.value = predictionLedger.reconciliation() }
     }
 
     /** 补齐基础标签并重算本地画像；自动触发时只显示进度，不弹出提示。 */

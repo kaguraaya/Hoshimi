@@ -13,7 +13,7 @@ import javax.inject.Singleton
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** 把上次算好的口味排行存成一个 JSON 文件，冷启动后打开「为你排行」也能先显示上次的结果。 */
+/** 把上次算好的口味排行存成一个 JSON 文件，冷启动后打开「为你推荐」也能先显示上次的结果。 */
 @Singleton
 class TasteRankingDiskCache @Inject constructor(
     @ApplicationContext private val context: Context,

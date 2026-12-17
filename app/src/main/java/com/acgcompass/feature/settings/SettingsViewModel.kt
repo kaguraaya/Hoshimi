@@ -14,6 +14,7 @@ import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.SettingsState
 import com.acgcompass.data.datastore.ThemeMode
 import com.acgcompass.data.datastore.bangumiApiTokenRoute
+import com.acgcompass.data.taste.TasteBranchPreview
 import com.acgcompass.domain.connectivity.ConnectionTarget
 import com.acgcompass.domain.connectivity.ConnectionTester
 import com.acgcompass.domain.model.ThemePreset
@@ -54,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
     private val connectionTester: ConnectionTester,
     private val backupRepository: BackupRepository,
+    private val branchPreview: TasteBranchPreview,
 ) : ViewModel() {
 
     /** 纯 UI 可编辑状态（草稿/展开/临时显示/测试态），不持久化。 */
@@ -165,6 +167,7 @@ class SettingsViewModel @Inject constructor(
                         searchHistoryEnabled = settings.searchHistoryEnabled,
                         aiConfigured = statusMap[SourceId.AI_PROVIDER]?.configured == true,
                         tasteMatchBranch = settings.tasteMatchBranch,
+                        branchShifts = local.branchShifts,
                     ),
                     saveNoticeVisible = notice,
                     bangumiApi = buildBangumiApiState(settings, local)
@@ -184,6 +187,9 @@ class SettingsViewModel @Inject constructor(
         )
 
     init {
+        viewModelScope.launch {
+            branchPreview.observe().collect { shifts -> localUi.update { it.copy(branchShifts = shifts) } }
+        }
         // 恢复已保存的 AI provider 类型与非敏感配置（Base URL / 模型名），
         // 使设置页重新进入时仍展示用户上次的选择与端点（API Key 仍以掩码占位，绝不回读明文）。
         viewModelScope.launch {
@@ -653,6 +659,8 @@ private data class LocalUiState(
     val privacyExpanded: Boolean = false,
     /** Bangumi 自定义 API 地址输入草稿。 */
     val bangumiCustomDraft: String = "",
+    /** 切换口味匹配度分支的预览（后台估算）。 */
+    val branchShifts: com.acgcompass.domain.taste.BranchShifts? = null,
 )
 
 /** 源相关开关键常量。 */

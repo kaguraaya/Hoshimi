@@ -103,7 +103,7 @@ class TasteEngine @Inject constructor(
 
     /**
      * 当前画像「算出来的分数」的指纹：输入指纹 + 模型版本 + 匹配度分支 + 应用版本。相同就说明分数和上次一样，
-     * 为你排行、探索队列可以直接沿用存下来的结果。没有可用画像时为 null。
+     * 为你推荐、探索队列可以直接沿用存下来的结果。没有可用画像时为 null。
      */
     fun inputsKey(): String? {
         val base = inputsKeyBase
@@ -124,7 +124,7 @@ class TasteEngine @Inject constructor(
 
     /**
      * 已评分作品的回测（[com.acgcompass.domain.taste.TasteBacktest]）：每次重建画像后在后台按 5 折重算，
-     * 期间为 null。详情页、为你排行的「回测匹配度 / 回测预计评分」和口味画像页的关联度都读它。
+     * 期间为 null。详情页、为你推荐的「回测匹配度 / 回测预计评分」和口味画像页的关联度都读它。
      */
     fun observeBacktest(): StateFlow<com.acgcompass.domain.taste.TasteBacktest?> = backtestState.asStateFlow()
 
@@ -630,10 +630,12 @@ class TasteEngine @Inject constructor(
      * 口味排行用：本地作品库里的动画全部算匹配度并排序（只算分；评过分的作品带上你的评分，和详情页一致），
      * 再给没评过分的前 [detailedUnrated] 部、评过分的前 [detailedRated] 部补上推荐理由和预计评分。
      * 两组分开取，避免评过分的作品把待发现的作品挤出前列。不联网；画像不可用时返回 null。
+     * [reuse] 是同一份画像上次算好的作品（往下加载更多时传入），这些不再重算。
      */
     suspend fun rankLocalPoolDetailed(
         detailedUnrated: Int = RANK_DETAILED,
         detailedRated: Int = RANK_DETAILED_RATED,
+        reuse: Map<String, LocalRankedWork> = emptyMap(),
     ): LocalRanking? = withContext(dispatchers.io) {
         val profile = profileState.value ?: rebuildFromCache()
         if (profile == null || !profile.isUsable) return@withContext null
@@ -652,14 +654,15 @@ class TasteEngine @Inject constructor(
         val top = unratedScored.take(detailedUnrated) + ratedScored.take(detailedRated)
         val entries = parallelMap(top) { (f, _) ->
             val mine = rated[f.subjectId]
-            LocalRankedWork(f, computeMatch(f, profile, mine, overrides, withNeighbors = false), mine)
+            reuse[f.subjectId]?.takeIf { it.myRating == mine }
+                ?: LocalRankedWork(f, computeMatch(f, profile, mine, overrides, withNeighbors = false), mine)
         }.sortedByDescending { it.match.score }
         LocalRanking(entries, poolSize = pool.size, unratedCount = unratedScored.size)
     }
 
     /**
      * 一批作品的轻量分（[LightScore]，不带推荐理由，分数和完整打分相同）：先查缓存（画像输入没变时重启应用也能命中），
-     * 缺的才算。为你排行、探索队列、今晚看什么的粗排共用。画像不可用时返回空表。
+     * 缺的才算。为你推荐、探索队列、今晚看什么的粗排共用。画像不可用时返回空表。
      */
     suspend fun lightScores(features: Map<String, WorkFeature>): Map<String, LightScore> = withContext(dispatchers.io) {
         if (features.isEmpty()) return@withContext emptyMap()
@@ -714,6 +717,26 @@ class TasteEngine @Inject constructor(
         val sameInputs = current != null && current.profile === profile && current.overridesHash == hash
         if (sameInputs && current!!.results.size < BATCH_MEMO_LIMIT) return current.results
         return BatchMemo(profile, hash).also { batchMemo = it }.results
+    }
+
+    /**
+     * 当前画像换成每个分支的公式，算 [features] 的预计评分大字（不联网）。没有可用的预计评分模型时为 null。
+     * 返回当前分支和「分支 → 作品 → 大字」（算不出来为 null）。
+     */
+    suspend fun branchHeadlines(
+        features: Map<String, WorkFeature>,
+    ): Pair<TasteMatchBranch, Map<TasteMatchBranch, Map<String, String?>>>? {
+        val profile = profileState.value?.takeIf { it.isUsable && it.divergence != null } ?: return null
+        val overrides = loadTagOverrides()
+        val config = algorithmConfig.current()
+        val works = features.values.toList()
+        return profile.matchBranch to TasteMatchBranch.entries.associateWith { branch ->
+            val variant = profile.copy(matchBranch = branch, headlineFormula = config.formula(branch))
+            parallelMap(works) { f ->
+                f.subjectId to computeMatch(f, variant, null, overrides, withNeighbors = false, withReasons = false)
+                    .prediction?.headline
+            }.toMap()
+        }
     }
 
     suspend fun cachedFeatures(subjectIds: List<String>): Map<String, WorkFeature> = withContext(dispatchers.io) {
