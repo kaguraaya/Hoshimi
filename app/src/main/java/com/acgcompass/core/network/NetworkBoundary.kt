@@ -35,6 +35,11 @@ data class BangumiNetworkConfig(
     val allowTokenOnNonOfficial: Boolean,
     /** 这个地址不会把登录凭据转给 Bangumi（内置反代已实测，或用户这里实测出来）。 */
     val tokenNotForwarded: Boolean = false,
+    /**
+     * 开启了「经登录中转同步收藏」时的同步中转地址（`https://…/sync/`）：登录后的账号信息和收藏请求改发到这里，
+     * 不管 API 地址设置是什么。没开启或这个安装包没有中转服务时为 null。
+     */
+    val syncRelayBaseUrl: String? = null,
 )
 
 interface BangumiNetworkConfigProvider {

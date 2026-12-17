@@ -7,12 +7,13 @@ import com.acgcompass.core.common.DispatcherProvider
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SourceId as CredentialSourceId
+import com.acgcompass.data.datastore.BangumiSyncMark
+import com.acgcompass.data.datastore.BangumiSyncPrefs
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.personalSyncBlocker
 import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.dao.WorkDao
 import com.acgcompass.data.local.entity.UserCollectionEntity
-import com.acgcompass.data.remote.bangumi.BangumiRemoteDataSource
 import com.acgcompass.data.remote.bangumi.BangumiTokenRefresher
 import com.acgcompass.data.remote.bangumi.BangumiUserSubjectCollectionDto
 import com.acgcompass.data.remote.bangumi.toBasicWorkFeature
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,6 +62,18 @@ data class SyncReport(
     }
 }
 
+/** 这次同步怎么拉收藏。 */
+enum class SyncMode {
+    /** 完整拉取全部收藏（用户手动同步）：能发现网页上删掉的收藏。 */
+    FULL,
+
+    /**
+     * 后台定时同步：只拉上次同步以来有变化的收藏（Bangumi 按更新时间倒序返回，翻到上次见过的就停），
+     * 每周完整拉取一次；没有上次的进度时也完整拉取。
+     */
+    AUTO,
+}
+
 /** 切换 Bangumi 账号时，用户对旧账号收藏的选择。 */
 enum class AccountSwitchChoice {
     /** 把本地收藏合并进新账号（推送到 Bangumi）。 */
@@ -90,7 +104,7 @@ enum class AccountSwitchChoice {
 @Singleton
 @Suppress("LongParameterList")
 class BangumiSyncManager @Inject constructor(
-    private val bangumi: BangumiRemoteDataSource,
+    private val fetcher: BangumiCollectionFetcher,
     private val credentialStore: CredentialStore,
     private val userCollectionDao: UserCollectionDao,
     private val workDao: WorkDao,
@@ -105,6 +119,8 @@ class BangumiSyncManager @Inject constructor(
     private val outbox: BangumiOutbox,
     private val taskRecorder: com.acgcompass.data.tasks.TaskRunRecorder,
     private val transaction: com.acgcompass.data.local.LocalTransactionRunner,
+    private val syncPrefs: BangumiSyncPrefs,
+    private val relayOffers: BangumiRelayOffers,
     private val dispatchers: DispatcherProvider,
 ) {
     /** 同步在自己的作用域里跑：发起同步的页面离开时，同步本身不会被取消。 */
@@ -123,18 +139,22 @@ class BangumiSyncManager @Inject constructor(
      * 无论成功或失败，结果都会写入 [SyncStatusRepository]，使各页（首页/我的/时光机/口味）
      * 读取到同一份同步状态，且重启后仍可见。
      */
-    suspend fun syncCollections(): AppResult<SyncReport> {
+    suspend fun syncCollections(mode: SyncMode = SyncMode.FULL): AppResult<SyncReport> {
         val run = inFlightLock.withLock {
-            inFlight?.takeIf { it.isActive } ?: syncScope.async { syncAndRecord() }.also { inFlight = it }
+            inFlight?.takeIf { it.isActive } ?: syncScope.async { syncAndRecord(mode) }.also { inFlight = it }
         }
         return run.await()
     }
 
-    private suspend fun syncAndRecord(): AppResult<SyncReport> {
+    private suspend fun syncAndRecord(mode: SyncMode): AppResult<SyncReport> {
         taskRecorder.started(com.acgcompass.domain.model.BackgroundTaskKind.SYNC)
         runCatchingCancellable { tokenRefresher.refreshIfNeeded() }
-        val result = when (val raw = runSyncInternal()) {
-            is AppResult.Failure -> AppResult.Failure(raw.error.withBangumiApiHint())
+        val result = when (val raw = runSyncInternal(mode)) {
+            is AppResult.Failure -> {
+                // 登录了却因为网络或 API 地址同步不了：经登录中转能解决时，问用户要不要开启。
+                runCatchingCancellable { relayOffers.onSyncFailed(raw.error) }
+                AppResult.Failure(raw.error.withBangumiApiHint())
+            }
             is AppResult.Success -> raw
         }
         when (result) {
@@ -147,7 +167,7 @@ class BangumiSyncManager @Inject constructor(
         return result
     }
 
-    private suspend fun runSyncInternal(): AppResult<SyncReport> {
+    private suspend fun runSyncInternal(mode: SyncMode): AppResult<SyncReport> {
         if (!isConfigured()) {
             return AppResult.Failure(
                 AppError.Unauthorized(cause = "未配置 Bangumi 账号，无法同步个人数据"),
@@ -156,9 +176,9 @@ class BangumiSyncManager @Inject constructor(
         // 个人同步会携带 Token；非官方 API 且未确认风险时拒绝，提示去设置确认。
         val settings = settingsDataStore.settings.first()
         settings.personalSyncBlocker()?.let { return AppResult.Failure(it) }
-        val username = when (val me = retryTransient { bangumi.getMe() }) {
-            is AppResult.Failure -> return AppResult.Failure(me.error)
-            is AppResult.Success -> me.data.username.ifBlank { me.data.nickname }
+        val username = when (val name = fetcher.currentUsername()) {
+            is AppResult.Failure -> return AppResult.Failure(name.error)
+            is AppResult.Success -> name.data
         }
         if (username.isBlank()) {
             return AppResult.Failure(AppError.Unauthorized(cause = "无法获取 Bangumi 用户名"))
@@ -172,42 +192,16 @@ class BangumiSyncManager @Inject constructor(
             )
         }
         runCatchingCancellable { settingsDataStore.setBangumiUsername(username) }
-        val fetched = when (val f = fetchAll(username)) {
+        val now = System.currentTimeMillis()
+        val mark = syncPrefs.syncMark(username)
+        val fetched = when (val f = fetcher.fetch(username, mode, mark, now)) {
             is AppResult.Failure -> return AppResult.Failure(f.error)
             is AppResult.Success -> f.data
         }
-        val report = applyMerge(fetched, System.currentTimeMillis())
+        val report = applyMerge(fetched, now)
         runCatchingCancellable { settingsDataStore.setLastSyncedBangumiUser(username) }
+        nextSyncMark(username, mark, fetched, now)?.let { runCatchingCancellable { syncPrefs.saveSyncMark(it) } }
         return AppResult.Success(report)
-    }
-
-    private suspend fun fetchAll(username: String): AppResult<FetchedCollections> {
-        val items = mutableListOf<BangumiUserSubjectCollectionDto>()
-        var total = 0
-        var failedPages = 0
-        var pages = 0
-        while (pages < MAX_PAGES) {
-            val page = retryTransient {
-                bangumi.getUserCollections(username = username, limit = PAGE_SIZE, offset = items.size)
-            }
-            when (page) {
-                is AppResult.Failure -> {
-                    // 首页就失败 → 整体失败；后续页失败 → 记下并停止（这次不处理删除）。
-                    if (items.isEmpty()) return AppResult.Failure(page.error)
-                    failedPages += 1
-                    break
-                }
-                is AppResult.Success -> {
-                    total = page.data.total
-                    if (page.data.data.isEmpty()) break
-                    items += page.data.data
-                    pages += 1
-                    if (items.size >= total) break
-                }
-            }
-        }
-        if (pages >= MAX_PAGES && items.size < total) failedPages += 1
-        return AppResult.Success(FetchedCollections.of(items, total, failedPages))
     }
 
     @Suppress("LongMethod") // 按合并计划依次写入作品、特征、收藏、待补池、回收站并推送，拆开反而难核对顺序
@@ -258,10 +252,11 @@ class BangumiSyncManager @Inject constructor(
             val backlog = backlogWorks.distinctBy { it.id }
             if (backlog.isNotEmpty() && !retryLocalWrite { backlogRepository.addAll(backlog) }) add("待补池")
         }
-        val pushed = if (plan.pushLocal.isEmpty()) {
-            0
-        } else {
-            (outbox.pushPending(plan.pushLocal) as? AppResult.Success)?.data ?: 0
+        // 增量拉取只看到了有变化的收藏，没拉到的那些上面可能也有本地没推上去的修改，所以把待推送的都推一遍。
+        val pushed = when {
+            fetched.partial -> (outbox.pushPending() as? AppResult.Success)?.data ?: 0
+            plan.pushLocal.isEmpty() -> 0
+            else -> (outbox.pushPending(plan.pushLocal) as? AppResult.Success)?.data ?: 0
         }
         return SyncReport(
             added = added,
@@ -304,6 +299,15 @@ class BangumiSyncManager @Inject constructor(
         return syncCollections()
     }
 
+    /** 等着问用户要不要经登录中转同步收藏（见 [BangumiRelayOffers]）：现在为什么同步不了的一句话。 */
+    val relayOffer: Flow<String?> get() = relayOffers.pending
+
+    /** 回答「经登录中转同步收藏？」：开启后马上同步一次并返回结果；「暂不」时返回 null。 */
+    suspend fun answerRelayOffer(enable: Boolean): AppResult<SyncReport>? {
+        relayOffers.answer(enable)
+        return if (enable) syncCollections() else null
+    }
+
     /** 合并：旧账号的收藏全部标记为未同步，推到新账号；移到回收站：旧账号的收藏作为一批移进回收站。 */
     private suspend fun applyAccountChoice(choice: AccountSwitchChoice) {
         val bangumiRecords = userCollectionDao.getAll().filter { it.source == CredentialSourceId.BANGUMI.name }
@@ -324,11 +328,6 @@ class BangumiSyncManager @Inject constructor(
     }
 
     private companion object {
-        const val PAGE_SIZE = 50
-
-        /** 最多 200 页（1 万条收藏）。 */
-        const val MAX_PAGES = 200
-
         const val ACCOUNT_SWITCH_MESSAGE = "检测到切换了 Bangumi 账号，同步已暂停"
         const val ACCOUNT_SWITCH_NEXT = "请在弹出的提示里选择如何处理旧账号的收藏"
     }
@@ -344,14 +343,33 @@ internal data class FetchedCollections(
     val items: List<BangumiUserSubjectCollectionDto>,
     val total: Int,
     val failedPages: Int,
+    /** 增量拉取：只拉了有变化的那部分。 */
+    val partial: Boolean = false,
 ) {
-    /** 确实拿全了：没有分页失败，去重后的条数不少于总数。只有这时才处理「Bangumi 上已删除」。 */
-    val complete: Boolean get() = failedPages == 0 && items.size >= total
+    /** 确实拿全了：完整拉取、没有分页失败，去重后的条数不少于总数。只有这时才处理「Bangumi 上已删除」。 */
+    val complete: Boolean get() = !partial && failedPages == 0 && items.size >= total
 
     companion object {
-        fun of(raw: List<BangumiUserSubjectCollectionDto>, total: Int, failedPages: Int) =
-            FetchedCollections(raw.distinctBy { it.subjectId }, total, failedPages)
+        fun of(raw: List<BangumiUserSubjectCollectionDto>, total: Int, failedPages: Int, partial: Boolean = false) =
+            FetchedCollections(raw.distinctBy { it.subjectId }, total, failedPages, partial)
     }
+}
+
+/** 这次同步之后的进度；完整拉取有分页失败时不更新（中间可能漏了条目，下次还要完整拉取补上）。 */
+internal fun nextSyncMark(
+    username: String,
+    previous: BangumiSyncMark?,
+    fetched: FetchedCollections,
+    now: Long,
+): BangumiSyncMark? {
+    if (fetched.failedPages > 0) return null
+    val newest = fetched.items.mapNotNull { parseBangumiTime(it.updatedAt) }.maxOrNull()
+    val highWater = maxOf(newest ?: 0L, previous?.highWaterMillis ?: 0L)
+    return BangumiSyncMark(
+        username = username,
+        highWaterMillis = highWater,
+        lastFullSyncAt = if (fetched.partial) previous?.lastFullSyncAt ?: 0L else now,
+    )
 }
 
 private val syncLogger = com.acgcompass.core.common.logging.RedactingLogger()

@@ -2,6 +2,7 @@ package com.acgcompass.data.connectivity
 
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.core.network.BangumiSyncRelay
 import com.acgcompass.core.network.NetworkActivityRecorder
 import com.acgcompass.core.network.NetworkCapability
 import com.acgcompass.core.network.NetworkConstants
@@ -30,6 +31,7 @@ import com.acgcompass.domain.connectivity.NetworkCheckResult
 import com.acgcompass.domain.connectivity.NetworkCheckState
 import java.io.IOException
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -39,6 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.CacheControl
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -62,7 +65,11 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
     private val credentialStore: CredentialStore,
     private val settingsDataStore: SettingsDataStore,
     private val recorder: NetworkActivityRecorder,
+    @Named("bangumiOAuthProxyBaseUrl") oauthRelayBaseUrl: String,
 ) : NetworkCapabilityChecker {
+
+    /** 这个安装包的同步中转地址；没有登录中转服务时为 null，也就不检测这一项。 */
+    private val syncRelayBase: HttpUrl? = BangumiSyncRelay.baseFrom(oauthRelayBaseUrl)
 
     private val noRedirectClient: OkHttpClient by lazy {
         client.newBuilder().followRedirects(false).followSslRedirects(false).cache(null).build()
@@ -76,9 +83,10 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
                 NetworkCheckItem.COMMENTS,
                 NetworkCheckItem.LOGIN,
                 NetworkCheckItem.ACCOUNT,
-                NetworkCheckItem.ALTERNATE,
             ),
         )
+        if (syncRelayBase != null) add(NetworkCheckItem.SYNC_RELAY)
+        add(NetworkCheckItem.ALTERNATE)
         if (settingsDataStore.anilistEnabled.first()) add(NetworkCheckItem.ANILIST)
         if (settingsDataStore.jikanEnabled.first()) add(NetworkCheckItem.TENRAI)
         if (mal.isEnabled()) add(NetworkCheckItem.MAL)
@@ -101,6 +109,7 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
         )
         NetworkCheckItem.LOGIN -> checkLogin()
         NetworkCheckItem.ACCOUNT -> checkAccount(settings)
+        NetworkCheckItem.SYNC_RELAY -> checkSyncRelay(settings)
         NetworkCheckItem.ALTERNATE -> checkAlternate(settings)
         NetworkCheckItem.ANILIST -> searchProbe(item) { anilist.searchMedia(keyword = PROBE_KEYWORD) }
         NetworkCheckItem.TENRAI -> searchProbe(item) { tenrai.searchAnime(keyword = PROBE_KEYWORD, limit = 1) }
@@ -184,14 +193,16 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
     private suspend fun probeAccount(settings: SettingsState): NetworkCheckResult {
         val item = NetworkCheckItem.ACCOUNT
         val started = System.currentTimeMillis()
-        val host = settings.bangumiApiBaseUrl.toHttpUrlOrNull()?.host
+        val viaRelay = settings.bangumiSyncViaRelay && syncRelayBase != null
+        val host = if (viaRelay) syncRelayBase?.host else settings.bangumiApiBaseUrl.toHttpUrlOrNull()?.host
+        val route = if (viaRelay) RELAY_ACCOUNT_ROUTE else bangumiRoute(settings)
         return when (val me = bangumi.getMe()) {
             is AppResult.Success -> NetworkCheckResult(
                 item,
                 NetworkCheckState.OK,
                 "Token 有效（@${me.data.username.ifBlank { me.data.nickname }}），${elapsedText(started)}",
                 host = host,
-                route = bangumiRoute(settings),
+                route = route,
                 durationMs = System.currentTimeMillis() - started,
             )
             is AppResult.Failure -> NetworkCheckResult(
@@ -199,9 +210,39 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
                 NetworkCheckState.FAILED,
                 failureText(NetworkCapability.BANGUMI_ACCOUNT, started, me.error.cause),
                 host = host,
-                route = bangumiRoute(settings),
+                route = route,
             )
         }
+    }
+
+    /**
+     * 个人同步中转：只问中转服务的 `/health`（不带 Token、不经过 Bangumi），看它在不在线、有没有开启个人同步。
+     */
+    private suspend fun checkSyncRelay(settings: SettingsState): NetworkCheckResult {
+        val item = NetworkCheckItem.SYNC_RELAY
+        val base = syncRelayBase
+            ?: return NetworkCheckResult(item, NetworkCheckState.SKIPPED, "这个版本没有登录中转服务，跳过。")
+        val request = Request.Builder()
+            .url(base.resolve("/health") ?: base)
+            .get()
+            .cacheControl(CacheControl.FORCE_NETWORK)
+            .networkProbe()
+            .build()
+        val started = System.currentTimeMillis()
+        val result = try {
+            client.await(request).use { response ->
+                if (response.isSuccessful) {
+                    val health = response.body?.string().orEmpty()
+                    syncRelayResult(health, settings.bangumiSyncViaRelay, elapsedText(started))
+                        .copy(durationMs = System.currentTimeMillis() - started)
+                } else {
+                    NetworkCheckResult(item, NetworkCheckState.FAILED, httpFailureText(response.code))
+                }
+            }
+        } catch (error: IOException) {
+            NetworkCheckResult(item, NetworkCheckState.FAILED, outcomeOf(error).label)
+        }
+        return result.copy(host = base.host, route = RELAY_ROUTE)
     }
 
     /** 另一个 API 地址：当前是官方就试社区反代，反过来试官方。只做匿名 GET，不带 Token，也不自动切换。 */
@@ -310,6 +351,8 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
         const val PROBE_SUBJECT_ID = 8
         const val PROBE_KEYWORD = "fate"
         val COMMUNITY_BANGUMI_URLS = setOf("https://bgmapi.anibt.net", "https://api.bangumi.one")
+        const val RELAY_ROUTE = "登录中转服务"
+        const val RELAY_ACCOUNT_ROUTE = "登录中转服务（转交 Bangumi 官方）"
     }
 }
 
@@ -328,4 +371,32 @@ internal suspend fun OkHttpClient.await(request: Request): Response = suspendCan
             }
         },
     )
+}
+
+/**
+ * 中转服务 `/health` 的回答 → 检测结果。回答里写着 `sync=on` / `sync=off`；旧版本没有这一段，说明不支持个人同步。
+ * [enabled] 是用户有没有打开「经登录中转同步收藏」。
+ */
+internal fun syncRelayResult(health: String, enabled: Boolean, elapsed: String): NetworkCheckResult {
+    val item = NetworkCheckItem.SYNC_RELAY
+    return when {
+        "sync=on" in health && enabled -> NetworkCheckResult(item, NetworkCheckState.OK, "在线，已开启个人同步（$elapsed）")
+        "sync=on" in health -> NetworkCheckResult(
+            item,
+            NetworkCheckState.OK,
+            "在线，可以经它同步收藏（$elapsed）；你还没打开「设置 → 数据源 → Bangumi」里的「经登录中转同步收藏」",
+        )
+        "sync=off" in health && enabled -> NetworkCheckResult(
+            item,
+            NetworkCheckState.FAILED,
+            "中转服务在线，但它没有开启个人同步，经它同步收藏会失败；可以先关掉「经登录中转同步收藏」",
+        )
+        "sync=off" in health -> NetworkCheckResult(
+            item,
+            NetworkCheckState.SKIPPED,
+            "中转服务在线，但没有开启个人同步（你也没打开这个选项），跳过。",
+        )
+        enabled -> NetworkCheckResult(item, NetworkCheckState.FAILED, "中转服务的版本不支持个人同步，经它同步收藏会失败")
+        else -> NetworkCheckResult(item, NetworkCheckState.SKIPPED, "中转服务的版本不支持个人同步，跳过。")
+    }
 }

@@ -46,6 +46,7 @@ internal object SettingsKeys {
     val BANGUMI_NONOFFICIAL_TOKEN_CONSENT = booleanPreferencesKey("bangumi_nonofficial_token_consent")
     val BANGUMI_TOKEN_IGNORED_HOST = stringPreferencesKey("bangumi_token_ignored_host")
     val BANGUMI_OAUTH_VIA_RELAY = booleanPreferencesKey("bangumi_oauth_via_relay")
+    val BANGUMI_SYNC_VIA_RELAY = booleanPreferencesKey("bangumi_sync_via_relay")
     val HOME_MODULES = stringSetPreferencesKey("home_modules")
     val AUTO_SYNC_INTERVAL_MINUTES = intPreferencesKey("auto_sync_interval_minutes")
     val BACKLOG_GRID_MODE = booleanPreferencesKey("backlog_grid_mode")

@@ -44,6 +44,7 @@ internal fun Preferences.toSettingsState(): SettingsState = SettingsState(
     bangumiNonOfficialTokenConsent = this[SettingsKeys.BANGUMI_NONOFFICIAL_TOKEN_CONSENT] ?: false,
     bangumiTokenIgnoredHost = this[SettingsKeys.BANGUMI_TOKEN_IGNORED_HOST]?.takeIf(String::isNotBlank),
     bangumiOAuthViaRelay = this[SettingsKeys.BANGUMI_OAUTH_VIA_RELAY] ?: SettingsState.DEFAULT_BANGUMI_OAUTH_VIA_RELAY,
+    bangumiSyncViaRelay = this[SettingsKeys.BANGUMI_SYNC_VIA_RELAY] ?: SettingsState.DEFAULT_BANGUMI_SYNC_VIA_RELAY,
     autoSyncIntervalMinutes =
     this[SettingsKeys.AUTO_SYNC_INTERVAL_MINUTES]
         ?: SettingsState.DEFAULT_AUTO_SYNC_INTERVAL_MINUTES,

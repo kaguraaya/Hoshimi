@@ -89,6 +89,7 @@ data class SettingsActions(
     val onSaveBangumiCustomUrl: () -> Unit = {},
     val onBangumiConsentChange: (Boolean) -> Unit = {},
     val onBangumiOAuthRelayChange: (Boolean) -> Unit = {},
+    val onBangumiSyncRelayChange: (Boolean) -> Unit = {},
     // 用 Bangumi OAuth 登录（导航到 WebView 授权页）
     val onBangumiLogin: () -> Unit = {},
     // 自动同步间隔（分钟，0=关闭）
@@ -394,6 +395,7 @@ internal fun rememberSettingsActions(
                 onSaveBangumiCustomUrl = viewModel::onSaveBangumiCustomUrl,
                 onBangumiConsentChange = viewModel::onBangumiConsentChange,
                 onBangumiOAuthRelayChange = viewModel::onBangumiOAuthRelayChange,
+                onBangumiSyncRelayChange = viewModel::onBangumiSyncRelayChange,
                 onBangumiLogin = onBangumiLogin,
                 onSetAutoSyncInterval = viewModel::onSetAutoSyncInterval,
                 onSetRecommendMinScore = viewModel::onSetRecommendMinScore,
@@ -737,9 +739,13 @@ internal fun SettingsSourceDetail(
                     if (card.sourceId == SourceId.BANGUMI) {
                         item(key = "bangumi_oauth_login") {
                             BangumiOAuthLoginCard(
-                                viaRelay = data.bangumiApi.oauthViaRelay,
+                                relay = BangumiRelayToggles(
+                                    loginViaRelay = data.bangumiApi.oauthViaRelay,
+                                    syncViaRelay = data.bangumiApi.syncViaRelay,
+                                    onLoginRelayChange = actions.onBangumiOAuthRelayChange,
+                                    onSyncRelayChange = actions.onBangumiSyncRelayChange,
+                                ),
                                 onLogin = actions.onBangumiLogin,
-                                onRelayChange = actions.onBangumiOAuthRelayChange,
                             )
                         }
                         item(key = "bangumi_api") {

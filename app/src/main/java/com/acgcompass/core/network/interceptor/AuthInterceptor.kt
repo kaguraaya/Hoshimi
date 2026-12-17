@@ -1,6 +1,7 @@
 package com.acgcompass.core.network.interceptor
 
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.core.network.BangumiSyncRelay
 import com.acgcompass.core.network.NetworkConstants
 import com.acgcompass.core.network.NetworkCredential
 import com.acgcompass.core.network.NetworkCredentialProvider
@@ -41,13 +42,18 @@ class AuthInterceptor(
         val tokenSent = secret != null && !response.request.header("Authorization").isNullOrBlank()
         if (tokenSent && response.code == HTTP_UNAUTHORIZED) {
             val host = response.request.url.host
+            val syncSource = response.header(BangumiSyncRelay.SOURCE_HEADER)
             runCatchingCancellable {
                 runBlocking {
-                    // Bangumi 的第三方反代可能不转发登录凭据（回「need Login」），只有官方地址的 401 才说明登录过期。
-                    if (auth.sourceId == NetworkSource.BANGUMI && host != bangumiOfficialHost) {
-                        credentialProvider.onTokenNotAccepted(auth.sourceId, host)
-                    } else {
-                        credentialProvider.onUnauthorized(auth.sourceId)
+                    when {
+                        auth.sourceId != NetworkSource.BANGUMI || host == bangumiOfficialHost ->
+                            credentialProvider.onUnauthorized(auth.sourceId)
+                        // 经登录中转同步：中转服务标明这是 Bangumi 原样返回的 401，才说明登录过期；中转自己的错误和登录无关。
+                        BangumiSyncRelay.isUpstreamResponse(syncSource) ->
+                            credentialProvider.onUnauthorized(auth.sourceId)
+                        BangumiSyncRelay.isRelayResponse(syncSource) -> Unit
+                        // Bangumi 的第三方反代可能不转发登录凭据（回「need Login」），只有官方地址的 401 才说明登录过期。
+                        else -> credentialProvider.onTokenNotAccepted(auth.sourceId, host)
                     }
                 }
             }

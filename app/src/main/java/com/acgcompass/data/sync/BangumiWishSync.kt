@@ -92,34 +92,46 @@ class BangumiWishSync @Inject constructor(
         val pending = settings.pendingWishWorkIds.first()
         val configured = credentialStore.observeStatus().first()[CredentialSourceId.BANGUMI]?.configured == true
         val username = settings.bangumiUsername.first()?.takeIf(String::isNotBlank)
-        // 没登录或队列为空时什么都不做；队列保留，登录后下次启动会重新安排。
-        if (pending.isEmpty() || !configured || username == null) return false
+        // 没登录、队列为空，或换了账号还没处理（等用户在换账号提示里选好）时什么都不做；队列保留，之后会重新安排。
+        val blocked = !configured || settings.pendingAccountSwitch.first() != null
+        if (pending.isEmpty() || blocked || username == null) return false
         var retry = false
         for (workId in pending) {
-            when (pushOne(workId, username)) {
+            val outcome = pushOne(workId, username)
+            when (outcome) {
                 Outcome.DONE, Outcome.SKIP -> settings.updatePendingWish { it - workId }
                 Outcome.RETRY -> retry = true
+                Outcome.STOP -> Unit
+            }
+            // 登录失效或个人请求发不出去：后面每部都会同样失败，停下，不安排重试，队列留到重新登录或改设置后。
+            if (outcome == Outcome.STOP) {
+                retry = false
+                break
             }
         }
         return retry
     }
 
-    private enum class Outcome { DONE, SKIP, RETRY }
+    private enum class Outcome { DONE, SKIP, RETRY, STOP }
 
     private suspend fun pushOne(workId: String, username: String): Outcome {
         val subjectId = subjectIdOf(workId) ?: return Outcome.SKIP
         return when (val remote = bangumi.getUserSubjectCollection(username, subjectId)) {
             is AppResult.Success -> Outcome.SKIP
-            is AppResult.Failure -> if (remote.error is AppError.NotFound) {
-                when (bangumi.updateUserCollection(subjectId = subjectId, type = BANGUMI_WISH)) {
-                    is AppResult.Success -> Outcome.DONE.also { recordLocally(workId, subjectId) }
-                    is AppResult.Failure -> Outcome.RETRY
-                }
-            } else {
-                Outcome.RETRY
+            is AppResult.Failure -> when (remote.error) {
+                is AppError.NotFound -> addWish(workId, subjectId)
+                is AppError.Unauthorized -> Outcome.STOP
+                else -> Outcome.RETRY
             }
         }
     }
+
+    /** Bangumi 上还没收藏这部：标成想看。 */
+    private suspend fun addWish(workId: String, subjectId: Int): Outcome =
+        when (val write = bangumi.updateUserCollection(subjectId, type = BANGUMI_WISH)) {
+            is AppResult.Success -> Outcome.DONE.also { recordLocally(workId, subjectId) }
+            is AppResult.Failure -> if (write.error is AppError.Unauthorized) Outcome.STOP else Outcome.RETRY
+        }
 
     /** Bangumi 条目 id：Bangumi 来源的作品就是作品 id，其它来源看是否匹配过 Bangumi 条目。VNDB 作品不推。 */
     private suspend fun subjectIdOf(workId: String): Int? {

@@ -44,9 +44,13 @@ import com.acgcompass.core.designsystem.PrismCard
 import com.acgcompass.data.credential.SourceId
 import com.acgcompass.data.datastore.SettingsState
 
-/** Bangumi OAuth 登录入口卡片（设置 → Bangumi）：构建配置了登录中转服务时，可以选择是否经它登录。 */
+/**
+ * Bangumi OAuth 登录入口卡片（设置 → Bangumi）：构建配置了登录中转服务时，可以选择是否经它登录、
+ * 以及账号信息和收藏是否经它同步。
+ */
 @Composable
-internal fun BangumiOAuthLoginCard(viaRelay: Boolean, onLogin: () -> Unit, onRelayChange: (Boolean) -> Unit) {
+internal fun BangumiOAuthLoginCard(relay: BangumiRelayToggles, onLogin: () -> Unit) {
+    val viaRelay = relay.loginViaRelay
     val relayConfigured = com.acgcompass.BuildConfig.BANGUMI_OAUTH_PROXY_BASE_URL.isNotBlank()
     val hasSecret = com.acgcompass.BuildConfig.BANGUMI_CLIENT_SECRET.isNotBlank()
     val hasClientId = com.acgcompass.BuildConfig.BANGUMI_CLIENT_ID.isNotBlank()
@@ -73,7 +77,16 @@ internal fun BangumiOAuthLoginCard(viaRelay: Boolean, onLogin: () -> Unit, onRel
                     description = BANGUMI_RELAY_DESCRIPTION,
                     checked = viaRelay,
                     enabled = true,
-                    onCheckedChange = onRelayChange,
+                    onCheckedChange = relay.onLoginRelayChange,
+                )
+            }
+            if (relayConfigured) {
+                ToggleRow(
+                    label = "经登录中转同步收藏",
+                    description = BANGUMI_SYNC_RELAY_DESCRIPTION,
+                    checked = relay.syncViaRelay,
+                    enabled = true,
+                    onCheckedChange = relay.onSyncRelayChange,
                 )
             }
             Button(onClick = onLogin, modifier = Modifier.fillMaxWidth(), enabled = available) {
@@ -82,6 +95,12 @@ internal fun BangumiOAuthLoginCard(viaRelay: Boolean, onLogin: () -> Unit, onRel
         }
     }
 }
+
+/** 经登录中转同步的说明。 */
+internal const val BANGUMI_SYNC_RELAY_DESCRIPTION: String =
+    "国内常见网络连不上 Bangumi 官方接口，社区反代又不转发登录凭据，登录后收藏同步不了。开启后，读取和修改账号信息、" +
+        "收藏都由登录中转服务转交给 Bangumi 官方（只转发、不保存）；作品资料、搜索和评分照旧按下面的 API 地址。" +
+        "能直连官方接口时不需要开。"
 
 /** 登录中转服务开关的说明（设置页和首启引导共用）。 */
 internal const val BANGUMI_RELAY_DESCRIPTION: String =

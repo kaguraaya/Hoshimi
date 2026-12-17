@@ -82,6 +82,11 @@ data class SettingsState(
     val bangumiTokenIgnoredHost: String? = null,
     /** 一键登录是否经登录中转服务（构建配置了中转服务时才有意义）。 */
     val bangumiOAuthViaRelay: Boolean = DEFAULT_BANGUMI_OAUTH_VIA_RELAY,
+    /**
+     * 登录后的账号信息和收藏是否经登录中转服务同步（构建配置了中转服务时才有意义）。默认关；
+     * 登录后同步不了收藏时，应用会提示可以打开。
+     */
+    val bangumiSyncViaRelay: Boolean = DEFAULT_BANGUMI_SYNC_VIA_RELAY,
     /** 自动同步间隔（分钟）。0 = 关闭自动同步；最小有效间隔由调度层钳制到 WorkManager 下限。 */
     val autoSyncIntervalMinutes: Int = DEFAULT_AUTO_SYNC_INTERVAL_MINUTES,
     /** 推荐过滤的社区均分下限（0~10）；0 表示不限。 */
@@ -113,6 +118,7 @@ data class SettingsState(
         const val DEFAULT_AUTO_TRANSLATE_VNDB_DESCRIPTION = false
         const val DEFAULT_ONBOARDING_SHOWN = false
         const val DEFAULT_BANGUMI_OAUTH_VIA_RELAY = true
+        const val DEFAULT_BANGUMI_SYNC_VIA_RELAY = false
         val DEFAULT_THEME_MODE = ThemeMode.SYSTEM
         const val DEFAULT_DYNAMIC_COLOR = true
         const val DEFAULT_PREDICTIVE_BACK_ENABLED = true

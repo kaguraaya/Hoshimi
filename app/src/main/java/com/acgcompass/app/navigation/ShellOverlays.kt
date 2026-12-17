@@ -107,9 +107,10 @@ internal fun ShellOverlays(
             shell.consumeNotice()
         }
     }
+    val relayOffer by shell.relayOffer.collectAsStateWithLifecycle()
     accountSwitch?.let { (from, to) ->
         AccountSwitchDialog(from = from, to = to, onChoose = shell::onResolveAccountSwitch)
-    }
+    } ?: relayOffer?.let { reason -> RelaySyncOfferDialog(reason = reason, onAnswer = shell::onAnswerRelayOffer) }
     val health by shell.health.collectAsStateWithLifecycle()
     val beforeUpgrade by shell.autoBackupBeforeUpgrade.collectAsStateWithLifecycle()
     (health as? DatabaseHealth.DataMayBeMissing)?.let { state ->

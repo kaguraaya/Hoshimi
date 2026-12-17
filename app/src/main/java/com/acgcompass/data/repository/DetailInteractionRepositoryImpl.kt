@@ -114,7 +114,12 @@ class DetailInteractionRepositoryImpl @Inject constructor(
         val username = settings.bangumiUsername.first()?.takeIf(String::isNotBlank) ?: return
         val current = userCollectionDao.getByWork(work.id)
         val now = System.currentTimeMillis()
-        if (!forceRefresh && current != null && now - current.syncedAt < DetailCacheTtl.PERSONAL_MILLIS) return
+        val ttl = if (settings.bangumiSyncViaRelay.first()) {
+            DetailCacheTtl.PERSONAL_VIA_RELAY_MILLIS
+        } else {
+            DetailCacheTtl.PERSONAL_MILLIS
+        }
+        if (!forceRefresh && current != null && now - current.syncedAt < ttl) return
         val remote = bangumi.getUserSubjectCollection(username, subjectId)
         val item = (remote as? AppResult.Success)?.data ?: return
         userCollectionDao.upsert(item.toEntity(work.id, subjectId, current, now))

@@ -63,6 +63,12 @@ enum class ExtrasFailure {
 
 object DetailCacheTtl {
     const val PERSONAL_MILLIS = 15L * 60L * 1_000L
+
+    /**
+     * 经登录中转同步时个人记录的有效期：6 小时。每次打开详情页都去中转服务问一次太费请求，收藏同步已经带回了这些记录；
+     * 下拉刷新详情页仍会马上重新取。
+     */
+    const val PERSONAL_VIA_RELAY_MILLIS = 6L * 60L * 60L * 1_000L
     const val COMMENTS_MILLIS = 6L * 60L * 60L * 1_000L
     const val MISSING_RATING_MILLIS = 7L * 24L * 60L * 60L * 1_000L
 
