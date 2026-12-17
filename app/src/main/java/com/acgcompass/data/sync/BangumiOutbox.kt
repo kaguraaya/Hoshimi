@@ -21,6 +21,7 @@ import com.acgcompass.data.datastore.canSendBangumiToken
 import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.entity.UserCollectionEntity
 import com.acgcompass.data.remote.bangumi.BangumiRemoteDataSource
+import com.acgcompass.data.tasks.recordingStop
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -194,8 +195,12 @@ class BangumiOutboxWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val outbox: BangumiOutbox,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result = runCatchingCancellable {
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.OUTBOX) { work() }
+
+    private suspend fun work(): Result = runCatchingCancellable {
         when (outbox.pushPending()) {
             is AppResult.Success -> Result.success()
             is AppResult.Failure -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()

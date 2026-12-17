@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onRoot
 import com.acgcompass.core.designsystem.AcgCompassTheme
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.BackgroundTaskStatus
+import com.acgcompass.domain.model.BackgroundWorker
+import com.acgcompass.domain.model.TaskStop
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +36,12 @@ class BackgroundTasksScreenshotTest {
             nextRunAt = now + 95 * minute,
         ),
         BackgroundTaskStatus(BackgroundTaskKind.OUTBOX, lastSuccessAt = now - 3 * minute, lastSummary = "推送了 1 条"),
-        BackgroundTaskStatus(BackgroundTaskKind.FEATURE_ENRICHMENT, running = true, lastSuccessAt = now - 40 * minute),
+        BackgroundTaskStatus(
+            BackgroundTaskKind.FEATURE_ENRICHMENT,
+            lastStartedAt = now - 50 * minute,
+            lastSuccessAt = now - 3 * 60 * minute,
+            lastStop = TaskStop(BackgroundWorker.FEATURE_ENRICHMENT, reasonCode = 3, stoppedAt = now - 40 * minute),
+        ),
         BackgroundTaskStatus(
             BackgroundTaskKind.RATING_BACKFILL,
             lastSuccessAt = now - 6 * 60 * minute,
@@ -60,15 +67,22 @@ class BackgroundTasksScreenshotTest {
     @Test
     fun dark() = capture(dark = true, name = "background-tasks-dark")
 
-    private fun capture(dark: Boolean, name: String) {
+    /** 任务少的时候，页底「其它后台工作」那张卡。 */
+    @Test
+    fun otherWork() = capture(dark = false, name = "background-tasks-other-work", statuses = sample.take(2))
+
+    private fun capture(dark: Boolean, name: String, statuses: List<BackgroundTaskStatus> = sample) {
         compose.setContent {
             AcgCompassTheme(darkTheme = dark, dynamicColor = false) {
                 BackgroundTasksScreen(
-                    statuses = sample,
+                    statuses = statuses,
                     now = now,
                     snackbarHostState = SnackbarHostState(),
                     onBack = {},
                     onRetry = {},
+                    otherStops = listOf(
+                        TaskStop(BackgroundWorker.WISH_SYNC, reasonCode = 7, stoppedAt = now - 2 * 60 * minute),
+                    ),
                 )
             }
         }

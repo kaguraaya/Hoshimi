@@ -2,6 +2,7 @@ package com.acgcompass.feature.tasks
 
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.BackgroundTaskStatus
+import com.acgcompass.domain.model.TaskStop
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -74,7 +75,7 @@ internal fun BackgroundTaskStatus.unfinishedStart(): Long? {
 internal fun BackgroundTaskStatus.detailLines(now: Long, zone: ZoneId = ZoneId.systemDefault()): List<String> =
     buildList {
         lastSuccessAt?.let { add("上次成功：${relativeTime(it, now, zone)}") }
-        unfinishedStart()?.let { add("上次开始：${relativeTime(it, now, zone)}，没有记录到结束（可能被系统中止）") }
+        addAll(interruptionLines(now, zone))
         if (failedLast()) {
             val at = lastFailureAt?.let { "${relativeTime(it, now, zone)}，" }.orEmpty()
             add("上次失败：$at${lastError ?: "原因不明"}")
@@ -89,6 +90,24 @@ internal fun BackgroundTaskStatus.detailLines(now: Long, zone: ZoneId = ZoneId.s
             else -> add("下次：${relativeTime(nextRunAt, now, zone)}")
         }
     }
+
+/**
+ * 没跑完的那次：记到了系统停下的原因就显示原因（[STOP_SHOWN_FOR] 内）；
+ * 开始之后既没结束、也没记到停下原因，才说「没有记录到结束」。
+ */
+private fun BackgroundTaskStatus.interruptionLines(now: Long, zone: ZoneId): List<String> {
+    val stop = lastStop?.takeIf { now - it.stoppedAt <= STOP_SHOWN_FOR }
+    val unfinished = unfinishedStart()
+    return listOfNotNull(
+        unfinished?.takeIf { stop == null || stop.stoppedAt < it }
+            ?.let { "上次开始：${relativeTime(it, now, zone)}，没有记录到结束（可能被系统中止）" },
+        stop?.line(now, zone),
+    )
+}
+
+/** 「最近一次被系统停下：3 小时前，电量低」：系统停下不算失败，会按计划再跑。 */
+internal fun TaskStop.line(now: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    "最近一次被系统停下：${relativeTime(stoppedAt, now, zone)}，$reason"
 
 /** 「刚刚」「1 分钟内」「12 分钟前」「3 小时后」「今天 14:05」「11月18日 09:30」。 */
 internal fun relativeTime(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
@@ -115,5 +134,8 @@ internal fun relativeTime(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefau
 private const val MINUTE = 60_000L
 private const val HOUR = 60 * MINUTE
 private const val SIX_HOURS = 6 * HOUR
+
+/** 停止记录在卡片上显示多久（之后只留在诊断信息里）。 */
+private const val STOP_SHOWN_FOR = 7 * 24 * HOUR
 private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val DATE_CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日 HH:mm")

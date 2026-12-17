@@ -8,6 +8,7 @@ import com.acgcompass.core.common.AppResult
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.local.dao.VndbRankingCacheDao
 import com.acgcompass.data.local.entity.CacheFillStateEntity
+import com.acgcompass.data.tasks.recordingStop
 import com.acgcompass.domain.repository.CacheRepository
 import com.acgcompass.domain.repository.WorkRepository
 import dagger.assisted.Assisted
@@ -26,9 +27,13 @@ class CacheFillWorker @AssistedInject constructor(
     private val cacheRepository: CacheRepository,
     private val fillStateDao: VndbRankingCacheDao,
     private val taskRecorder: com.acgcompass.data.tasks.TaskRunRecorder,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.CACHE_FILL) { work() }
+
     @Suppress("TooGenericExceptionCaught")
-    override suspend fun doWork(): Result {
+    private suspend fun work(): Result {
         if (!settings.cacheBackgroundFillEnabled.first()) return Result.success()
         updateStatus("RUNNING")
         taskRecorder.started(com.acgcompass.domain.model.BackgroundTaskKind.CACHE_FILL)

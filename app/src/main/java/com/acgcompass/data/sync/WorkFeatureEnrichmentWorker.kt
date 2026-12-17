@@ -11,6 +11,7 @@ import com.acgcompass.data.local.dao.BacklogDao
 import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.dao.WorkFeatureDao
 import com.acgcompass.data.tasks.TaskRunRecorder
+import com.acgcompass.data.tasks.recordingStop
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.MediaType
 import com.acgcompass.domain.taste.WorkFeatureRepository
@@ -29,7 +30,11 @@ class WorkFeatureEnrichmentWorker @AssistedInject constructor(
     private val scheduler: WorkFeatureEnrichmentScheduler,
     private val taskRecorder: TaskRunRecorder,
     private val sourceQuota: SourceQuota,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.FEATURE_ENRICHMENT) { work() }
+
     /**
      * 每次一小批，顺序是：
      * 1. 个人收藏 / 待补池里资料不全的作品补成完整资料（含 Staff、角色）；
@@ -38,7 +43,7 @@ class WorkFeatureEnrichmentWorker @AssistedInject constructor(
      * 第 3 步的作品永远不少，所以必须放在第 2 步之后，否则没有资料的作品一直轮不到。
      * 这一批有进展且还有剩余时再排下一批。
      */
-    override suspend fun doWork(): Result = runCatchingCancellable {
+    private suspend fun work(): Result = runCatchingCancellable {
         taskRecorder.started(BackgroundTaskKind.FEATURE_ENRICHMENT)
         val batch = enrichBatch()
         if (batch.stalled) {

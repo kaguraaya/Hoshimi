@@ -21,6 +21,7 @@ import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.dao.WorkDao
 import com.acgcompass.data.local.entity.UserCollectionEntity
 import com.acgcompass.data.remote.bangumi.BangumiRemoteDataSource
+import com.acgcompass.data.tasks.recordingStop
 import com.acgcompass.domain.model.SourceId
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -181,6 +182,10 @@ class BangumiWishSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val wishSync: BangumiWishSync,
+    private val stops: com.acgcompass.data.tasks.TaskStopRecorder,
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result = if (wishSync.pushPending()) Result.retry() else Result.success()
+    override suspend fun doWork(): Result =
+        recordingStop(stops, com.acgcompass.domain.model.BackgroundWorker.WISH_SYNC) { work() }
+
+    private suspend fun work(): Result = if (wishSync.pushPending()) Result.retry() else Result.success()
 }

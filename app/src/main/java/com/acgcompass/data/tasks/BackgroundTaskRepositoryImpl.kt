@@ -25,6 +25,8 @@ import com.acgcompass.data.sync.WorkFeatureEnrichmentScheduler
 import com.acgcompass.data.sync.WorkFeatureEnrichmentWorker
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.BackgroundTaskStatus
+import com.acgcompass.domain.model.BackgroundWorker
+import com.acgcompass.domain.model.TaskStop
 import com.acgcompass.domain.repository.BackgroundTaskRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -49,6 +51,7 @@ class BackgroundTaskRepositoryImpl @Inject constructor(
     private val enrichmentScheduler: WorkFeatureEnrichmentScheduler,
     private val backfillDao: RatingBackfillDao,
     private val cacheRepository: com.acgcompass.domain.repository.CacheRepository,
+    private val taskStopDao: com.acgcompass.data.local.dao.TaskStopDao,
 ) : BackgroundTaskRepository {
     private val workManager: WorkManager get() = WorkManager.getInstance(context)
 
@@ -62,15 +65,18 @@ class BackgroundTaskRepositoryImpl @Inject constructor(
             TaskSwitches(syncMinutes > 0, cacheFill, backfill, backup)
         }
         val schedules = combine(WORK_NAMES.map { (kind, names) -> scheduleOf(kind, names) }) { it.toMap() }
-        val records =
-            combine(taskRunDao.observeAll(), cacheRepository.observeFillRuns()) { runs, cache -> runs to cache }
+        val records = combine(
+            taskRunDao.observeAll(),
+            cacheRepository.observeFillRuns(),
+            observeRecentStops(),
+        ) { runs, cache, stops -> Triple(runs, cache, stops) }
         return combine(
             records,
             syncStatusRepository.status,
             settings.autoBackupStatus,
             switches,
             schedules,
-        ) { (runs, cacheRuns), sync, backup, sw, sched ->
+        ) { (runs, cacheRuns, stops), sync, backup, sw, sched ->
             TaskInputs(
                 runs = runs.associateBy { it.taskKey },
                 syncLastSuccessAt = sync.lastSyncAt.takeIf { it > 0L },
@@ -80,6 +86,7 @@ class BackgroundTaskRepositoryImpl @Inject constructor(
                 switches = sw,
                 schedules = sched,
                 cacheRuns = cacheRuns,
+                stops = stops,
             )
         }.map { inputs ->
             buildBackgroundTaskStatuses(
@@ -90,6 +97,9 @@ class BackgroundTaskRepositoryImpl @Inject constructor(
             )
         }
     }
+
+    override fun observeRecentStops(): Flow<List<TaskStop>> =
+        taskStopDao.observeRecent().map { rows -> rows.mapNotNull { it.toDomain() } }
 
     private fun scheduleOf(
         kind: BackgroundTaskKind,
@@ -185,7 +195,12 @@ internal data class TaskInputs(
     val switches: TaskSwitches,
     val schedules: Map<BackgroundTaskKind, WorkSchedule>,
     val cacheRuns: List<com.acgcompass.domain.cache.CacheFillRun> = emptyList(),
+    /** 最近被系统停下的记录，新的在前。 */
+    val stops: List<TaskStop> = emptyList(),
 )
+
+internal fun com.acgcompass.data.local.entity.TaskStopEntity.toDomain(): TaskStop? =
+    BackgroundWorker.fromKey(worker)?.let { TaskStop(it, reasonCode, stoppedAt) }
 
 /** 把各处的记录合成页面上的一行行状况（纯函数，便于测试）。 */
 internal fun buildBackgroundTaskStatuses(
@@ -205,6 +220,7 @@ internal fun buildBackgroundTaskStatuses(
         lastError = run?.lastError,
         lastSummary = run?.lastSummary,
         nextRunAt = schedule?.nextRunAt,
+        lastStop = inputs.stops.firstOrNull { it.worker.kind == kind },
     )
     when (kind) {
         // 同步：成功时间和失败原因取同步状态（首页、我的页显示的同一份），同步成功会清掉失败原因。

@@ -42,4 +42,52 @@ data class BackgroundTaskStatus(
     val errorCurrent: Boolean? = null,
     /** 补充公共缓存的各来源进度，和「缓存管理」页显示的是同一份记录。 */
     val cacheRuns: List<com.acgcompass.domain.cache.CacheFillRun> = emptyList(),
+    /** 最近一次被系统停下（省电、没网、到了运行时限等）；没有记录为 null。 */
+    val lastStop: TaskStop? = null,
 )
+
+/**
+ * 在后台跑的各个 WorkManager 任务。[kind] 是它在「后台任务」页对应的卡片；为 null 的没有单独卡片，
+ * 被停下时只在页面底部和诊断信息里列出。[key] 存在记录里，不能改。
+ */
+enum class BackgroundWorker(val key: String, val kind: BackgroundTaskKind?, val label: String) {
+    SYNC("bangumi_sync", BackgroundTaskKind.SYNC, "同步 Bangumi 收藏"),
+    OUTBOX("bangumi_outbox", BackgroundTaskKind.OUTBOX, "推送到 Bangumi"),
+    WISH_SYNC("bangumi_wish_sync", null, "把想看推送到 Bangumi"),
+    FEATURE_ENRICHMENT("feature_enrichment", BackgroundTaskKind.FEATURE_ENRICHMENT, "补作品资料"),
+    RATING_BACKFILL("rating_backfill", BackgroundTaskKind.RATING_BACKFILL, "补其它平台评分"),
+    CACHE_FILL("cache_fill", BackgroundTaskKind.CACHE_FILL, "补充公共缓存"),
+    AUTO_BACKUP("auto_backup", BackgroundTaskKind.AUTO_BACKUP, "自动备份"),
+    TASTE_VALIDATION("taste_profile_validation", null, "检查口味画像是否最新"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): BackgroundWorker? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** 一次后台工作被系统停下：[reasonCode] 是 WorkManager 给的停止原因（见 [stopReasonText]）。 */
+data class TaskStop(val worker: BackgroundWorker, val reasonCode: Int, val stoppedAt: Long) {
+    val reason: String get() = stopReasonText(reasonCode)
+}
+
+/** WorkManager 给出的停止原因（`ListenableWorker.getStopReason()`）→ 给用户看的说明。 */
+@Suppress("MagicNumber", "CyclomaticComplexMethod") // 取值来自 WorkInfo.STOP_REASON_* 常量，逐个对应
+fun stopReasonText(code: Int): String = when (code) {
+    1 -> "被应用取消"
+    2 -> "被系统让位给其它任务"
+    3 -> "超过了系统给后台任务的运行时限"
+    4 -> "设备状态变化"
+    5 -> "电量低"
+    6 -> "不在充电"
+    7 -> "网络断开或切换"
+    8 -> "设备不再空闲"
+    9 -> "存储空间不足"
+    10 -> "后台运行配额用完"
+    11 -> "系统限制了这个应用的后台运行"
+    12 -> "应用进入了待机分组"
+    13 -> "被用户停止"
+    14 -> "系统正在处理其它事务"
+    15 -> "系统预计你很快会打开应用"
+    else -> "系统没有给出原因"
+}

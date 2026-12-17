@@ -54,6 +54,7 @@ object AcgMigrations {
     private const val VERSION_20 = 20
     private const val VERSION_21 = 21
     private const val VERSION_22 = 22
+    private const val VERSION_23 = 23
 
     /**
      * v1 → v2：新增 `user_collections` 表（用户个人收藏：状态、评分、进度、短评和标签）。
@@ -468,6 +469,15 @@ object AcgMigrations {
         )
     }
 
+    /** 后台工作被系统停下的记录（后台任务页和诊断信息里显示停止原因）。 */
+    private val MIGRATION_22_23 = Migration(VERSION_22, VERSION_23) { db ->
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `task_stops` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`worker` TEXT NOT NULL, `reasonCode` INTEGER NOT NULL, `stoppedAt` INTEGER NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_task_stops_stoppedAt` ON `task_stops` (`stoppedAt`)")
+    }
+
     private val MIGRATION_17_18 = Migration(VERSION_17, VERSION_18) { db ->
         db.execSQL(
             "ALTER TABLE `background_task_state` ADD COLUMN `personalInputFingerprint` TEXT NOT NULL DEFAULT ''",
@@ -511,5 +521,6 @@ object AcgMigrations {
         MIGRATION_19_20,
         MIGRATION_20_21,
         MIGRATION_21_22,
+        MIGRATION_22_23,
     )
 }

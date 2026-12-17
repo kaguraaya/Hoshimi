@@ -84,24 +84,3 @@ internal class RatingBackfillRunner(
         const val NANOS_PER_MILLI = 1_000_000L
     }
 }
-
-/** WorkManager 给出的停止原因（`ListenableWorker.getStopReason()`）→ 给用户看的说明。 */
-@Suppress("MagicNumber", "CyclomaticComplexMethod") // 取值来自 WorkInfo.STOP_REASON_* 常量，逐个对应
-internal fun describeStopReason(code: Int): String = when (code) {
-    1 -> "被应用取消"
-    2 -> "被系统让位给其它任务"
-    3 -> "超过了系统给后台任务的运行时限"
-    4 -> "设备状态变化"
-    5 -> "电量低"
-    6 -> "不在充电"
-    7 -> "网络断开或切换"
-    8 -> "设备不再空闲"
-    9 -> "存储空间不足"
-    10 -> "后台运行配额用完"
-    11 -> "系统限制了这个应用的后台运行"
-    12 -> "应用进入了待机分组"
-    13 -> "被用户停止"
-    14 -> "系统正在处理其它事务"
-    15 -> "系统预计你很快会打开应用"
-    else -> "系统没有给出原因"
-}
