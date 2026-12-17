@@ -182,7 +182,7 @@ class FirstRunWalkthroughTest {
                 Surface { TasteProfileEmpty(onRateWorks = {}, onImportData = {}) }
             }
         }
-        compose.onNodeWithText("去找看过的动画评分").assertIsDisplayed()
+        compose.onNodeWithText("快速给看过的动画打分").assertIsDisplayed()
         compose.onNodeWithText("每一项是什么意思").performScrollTo().performClick()
         compose.onNodeWithText("AI 标签分类（建议用）").performScrollTo().assertIsDisplayed()
         shot("taste-profile-empty")

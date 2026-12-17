@@ -210,6 +210,11 @@ sealed interface AppDestination {
         override val route: String = com.acgcompass.feature.explore.EXPLORE_QUEUE_ROUTE
     }
 
+    /** 快速评分：一部接一部给看过的动画打分；从新手任务和口味画像页进入。 */
+    data object QuickRate : AppDestination {
+        override val route: String = com.acgcompass.feature.quickrate.QUICK_RATE_ROUTE
+    }
+
     // endregion
 }
 

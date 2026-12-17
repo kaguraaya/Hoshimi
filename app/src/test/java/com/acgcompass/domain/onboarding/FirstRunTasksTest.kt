@@ -65,6 +65,11 @@ class FirstRunTasksTest : StringSpec({
         hint(20) shouldContain "预计评分和回测都能看了"
     }
 
+    "the rating step opens quick rating" {
+        firstRunTasksOf(FirstRunTasks.MODE_SHOWN, emptySet(), ratedAnime = 0, aiConfigured = false)
+            .destinationOf(FirstRunStep.RATE) shouldBe FirstRunDestination.QUICK_RATE
+    }
+
     "the AI step sends people without a key to the AI settings first" {
         val noKey = firstRunTasksOf(FirstRunTasks.MODE_SHOWN, emptySet(), ratedAnime = 0, aiConfigured = false)
         val withKey = firstRunTasksOf(FirstRunTasks.MODE_SHOWN, emptySet(), ratedAnime = 0, aiConfigured = true)

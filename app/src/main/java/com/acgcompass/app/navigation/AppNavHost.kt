@@ -238,6 +238,12 @@ fun AppNavHost(
                 onOpenWork = { workId -> navController.navigateOnce(detailRoute(workId)) },
             )
         }
+        composable(AppDestination.QuickRate.route) {
+            com.acgcompass.feature.quickrate.QuickRateRoute(
+                onBack = { navController.popBackOnce() },
+                onOpenWork = { workId -> navController.navigateOnce(detailRoute(workId)) },
+            )
+        }
         composable(AppDestination.ExploreQueue.route) {
             com.acgcompass.feature.explore.ExploreQueueRoute(
                 onOpenWork = { workId -> navController.navigateOnce(detailRoute(workId)) },
@@ -539,7 +545,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
             onOpenSettings = { navController.navigateOnce(AppDestination.Settings.route) },
             onOpenManualReview = { navController.navigateOnce(AppDestination.TagManualReview.route) },
             onOpenRanking = { navController.navigateOnce(AppDestination.TasteRanking.route) },
-            onRateWorks = { navController.navigateOnce(AppDestination.Discover.route) },
+            onRateWorks = { navController.navigateOnce(AppDestination.QuickRate.route) },
         )
     }
     composable(AppDestination.WatchReport.route) {

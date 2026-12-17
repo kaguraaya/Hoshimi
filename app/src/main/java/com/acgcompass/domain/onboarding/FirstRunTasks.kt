@@ -13,7 +13,7 @@ enum class FirstRunStep(val key: String, val title: String, val optional: Boolea
 }
 
 /** 新手任务每一步点进去的地方。 */
-enum class FirstRunDestination { DISCOVER, TASTE_PROFILE, AI_SETTINGS, DISCOVER_RANKING, BACKUP }
+enum class FirstRunDestination { QUICK_RATE, TASTE_PROFILE, AI_SETTINGS, DISCOVER_RANKING, BACKUP }
 
 /**
  * 首页新手任务卡的状态。
@@ -43,7 +43,7 @@ data class FirstRunTasks(
 
     /** 每一步点进去的地方。AI 那一步：还没填 AI Key 先去填，填了再去口味画像页开始细分。 */
     fun destinationOf(step: FirstRunStep): FirstRunDestination = when (step) {
-        FirstRunStep.RATE -> FirstRunDestination.DISCOVER
+        FirstRunStep.RATE -> FirstRunDestination.QUICK_RATE
         FirstRunStep.PROFILE -> FirstRunDestination.TASTE_PROFILE
         FirstRunStep.AI_TAGS -> if (aiConfigured) FirstRunDestination.TASTE_PROFILE else FirstRunDestination.AI_SETTINGS
         FirstRunStep.RECOMMEND -> FirstRunDestination.DISCOVER_RANKING

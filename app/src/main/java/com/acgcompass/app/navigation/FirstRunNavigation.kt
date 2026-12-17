@@ -11,7 +11,7 @@ import com.acgcompass.feature.settings.DATA_SOURCE_KEY
 
 /** 新手任务每一步点进去的页面。 */
 internal fun firstRunRoute(destination: FirstRunDestination): String = when (destination) {
-    FirstRunDestination.DISCOVER -> AppDestination.Discover.route
+    FirstRunDestination.QUICK_RATE -> AppDestination.QuickRate.route
     FirstRunDestination.TASTE_PROFILE -> AppDestination.TasteProfile.route
     FirstRunDestination.AI_SETTINGS -> settingsSourceRoute(SourceId.AI_PROVIDER.name)
     FirstRunDestination.DISCOVER_RANKING -> AppDestination.Discover.route

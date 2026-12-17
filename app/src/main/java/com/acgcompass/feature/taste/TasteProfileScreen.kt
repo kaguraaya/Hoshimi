@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import com.acgcompass.domain.taste.TagClassificationPhase
 import com.acgcompass.domain.taste.TagClassificationState
 import com.acgcompass.domain.taste.TagClassifyProgress
 import com.acgcompass.domain.taste.TagDimensionSummary
+import com.acgcompass.domain.taste.TasteBacktest
 import com.acgcompass.domain.taste.TasteCategory
 import com.acgcompass.domain.taste.TasteLocalAnalysisPhase
 import com.acgcompass.domain.taste.TasteLocalAnalysisState
@@ -157,6 +159,9 @@ fun TasteProfileScreen(
             }
         },
         actions = {
+            IconButton(onClick = onRateWorks) {
+                Icon(Icons.Outlined.StarOutline, contentDescription = "快速评分")
+            }
             IconButton(onClick = onOpenRanking) {
                 Icon(Icons.Outlined.Leaderboard, contentDescription = "为你推荐")
             }
@@ -190,6 +195,9 @@ fun TasteProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 TasteGuideCard()
+                advancedProfile?.takeIf { it.sampleCount < TasteBacktest.MIN_RATED }?.let {
+                    QuickRateCard(it.sampleCount, onRateWorks)
+                }
                 // 把「重新分析」「AI 升维分类」两个操作理清进同一张「分析与优化」卡片；按钮只保留短标签、
                 // 长说明使用辅助文本，进度条紧跟对应操作。
                 SectionCard("分析与优化") {
