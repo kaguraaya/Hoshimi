@@ -62,6 +62,15 @@ fun bangumiImageOnHost(url: String, imageHost: String?): String? {
     return if (movable) parsed!!.newBuilder().scheme("https").host(imageHost!!).build().toString() else null
 }
 
+/**
+ * Bangumi 图片在磁盘缓存里的键：不论地址在哪家图床、http 还是 https，都按官方图床的 https 地址算，
+ * 两家图床的同一张图只存一份，换了 API 地址也不用重新下载。不是这两家的图片时返回 null。
+ * 用官方 API 时，键就是图片地址本身。
+ */
+fun bangumiImageCacheKey(url: String): String? = url.toHttpUrlOrNull()
+    ?.takeIf { it.host in COVER_HOSTS }
+    ?.newBuilder()?.scheme("https")?.host(OFFICIAL_IMAGE_HOST)?.build()?.toString()
+
 /** 是否是两家 Bangumi 图床（官方、内置社区反代）上的图片。 */
 fun isBangumiImage(url: String): Boolean = url.toHttpUrlOrNull()?.host in COVER_HOSTS
 
