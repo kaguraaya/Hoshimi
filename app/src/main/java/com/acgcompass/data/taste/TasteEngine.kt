@@ -716,6 +716,26 @@ class TasteEngine @Inject constructor(
         return BatchMemo(profile, hash).also { batchMemo = it }.results
     }
 
+    /**
+     * 当前画像换成每个分支的公式，算 [features] 的预计评分大字（不联网）。没有可用的预计评分模型时为 null。
+     * 返回当前分支和「分支 → 作品 → 大字」（算不出来为 null）。
+     */
+    suspend fun branchHeadlines(
+        features: Map<String, WorkFeature>,
+    ): Pair<TasteMatchBranch, Map<TasteMatchBranch, Map<String, String?>>>? {
+        val profile = profileState.value?.takeIf { it.isUsable && it.divergence != null } ?: return null
+        val overrides = loadTagOverrides()
+        val config = algorithmConfig.current()
+        val works = features.values.toList()
+        return profile.matchBranch to TasteMatchBranch.entries.associateWith { branch ->
+            val variant = profile.copy(matchBranch = branch, headlineFormula = config.formula(branch))
+            parallelMap(works) { f ->
+                f.subjectId to computeMatch(f, variant, null, overrides, withNeighbors = false, withReasons = false)
+                    .prediction?.headline
+            }.toMap()
+        }
+    }
+
     suspend fun cachedFeatures(subjectIds: List<String>): Map<String, WorkFeature> = withContext(dispatchers.io) {
         if (subjectIds.isEmpty()) {
             emptyMap()

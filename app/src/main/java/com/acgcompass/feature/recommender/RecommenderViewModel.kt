@@ -729,7 +729,7 @@ class RecommenderViewModel @Inject constructor(
          * 设了口味匹配度阈值但无作品达标时的空态——提示调低阈值（不再退回推荐低于阈值的作品）。
          * 与 [NO_CANDIDATE_CTA] 区分，让用户明确是「阈值太高」而非「没候选」。
          */
-        val TASTE_FLOOR_CTA = Cta(label = "没有达到口味匹配度阈值的作品，可到设置调低阈值", action = "adjust")
+        val TASTE_FLOOR_CTA = Cta(label = "没有达到最低口味匹配度的作品，可以到设置里调低", action = "adjust")
 
         /** 粗排后进入「查社区评分 + 精排」的候选规模上限（控制逐部查库的耗时）。 */
         const val RATING_LOOKUP_POOL = 120
