@@ -114,31 +114,58 @@ class BangumiOutbox @Inject constructor(
         val now = System.currentTimeMillis()
         return when (val check = webAllowsPush(username, subjectId, record, now)) {
             is AppResult.Failure -> check
-            is AppResult.Success -> if (check.data) upload(subjectId, record, now) else AppResult.Success(false)
+            is AppResult.Success -> when (check.data) {
+                WebCheck.WEB_NEWER -> AppResult.Success(false)
+                WebCheck.PUSH -> upload(subjectId, record, now, remoteAbsent = false)
+                WebCheck.PUSH_NEW -> upload(subjectId, record, now, remoteAbsent = true)
+            }
         }
     }
 
-    /** 网页上这条更晚改过 → 以网页为准写回本地，返回 false；网页上没有或更旧 → true。 */
+    /** 网页上这条更晚改过 → 以网页为准写回本地，返回 [WebCheck.WEB_NEWER]；网页上更旧或没有 → 可以推送。 */
     private suspend fun webAllowsPush(
         username: String,
         subjectId: Int,
         record: UserCollectionEntity,
         now: Long,
-    ): AppResult<Boolean> = when (val remote = bangumi.getUserSubjectCollection(username, subjectId)) {
+    ): AppResult<WebCheck> = when (val remote = bangumi.getUserSubjectCollection(username, subjectId)) {
         is AppResult.Success -> {
             val remoteAt = parseBangumiTime(remote.data.updatedAt)
             if (remoteAt != null && remoteAt > record.updatedAt) {
                 remote.data.toCollectionEntity(now)?.let { userCollectionDao.upsert(it) }
-                AppResult.Success(false)
+                AppResult.Success(WebCheck.WEB_NEWER)
             } else {
-                AppResult.Success(true)
+                AppResult.Success(WebCheck.PUSH)
             }
         }
         is AppResult.Failure ->
-            if (remote.error is AppError.NotFound) AppResult.Success(true) else AppResult.Failure(remote.error)
+            if (remote.error is AppError.NotFound) {
+                AppResult.Success(
+                    WebCheck.PUSH_NEW,
+                )
+            } else {
+                AppResult.Failure(remote.error)
+            }
     }
 
-    private suspend fun upload(subjectId: Int, record: UserCollectionEntity, now: Long): AppResult<Boolean> {
+    /** 推送前查网页的结果。 */
+    private enum class WebCheck {
+        /** 网页上更晚改过，以网页为准，不推。 */
+        WEB_NEWER,
+
+        /** 网页上有这条、比本地旧：修改。 */
+        PUSH,
+
+        /** 网页上还没有这条：直接新建。 */
+        PUSH_NEW,
+    }
+
+    private suspend fun upload(
+        subjectId: Int,
+        record: UserCollectionEntity,
+        now: Long,
+        remoteAbsent: Boolean,
+    ): AppResult<Boolean> {
         val result = bangumi.updateUserCollection(
             subjectId = subjectId,
             type = bangumiTypeOf(record.status),
@@ -146,6 +173,7 @@ class BangumiOutbox @Inject constructor(
             comment = record.comment.orEmpty(),
             tags = record.tags,
             private = record.isPrivate,
+            remoteAbsent = remoteAbsent,
         )
         if (result is AppResult.Failure) return AppResult.Failure(result.error)
         // 推送期间用户又改过这条时，保留「未同步」，下次再推。

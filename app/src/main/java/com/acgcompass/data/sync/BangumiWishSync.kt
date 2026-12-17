@@ -127,9 +127,9 @@ class BangumiWishSync @Inject constructor(
         }
     }
 
-    /** Bangumi 上还没收藏这部：标成想看。 */
+    /** Bangumi 上还没收藏这部（刚查过是 404）：直接新建成想看。 */
     private suspend fun addWish(workId: String, subjectId: Int): Outcome =
-        when (val write = bangumi.updateUserCollection(subjectId, type = BANGUMI_WISH)) {
+        when (val write = bangumi.updateUserCollection(subjectId, type = BANGUMI_WISH, remoteAbsent = true)) {
             is AppResult.Success -> Outcome.DONE.also { recordLocally(workId, subjectId) }
             is AppResult.Failure -> if (write.error is AppError.Unauthorized) Outcome.STOP else Outcome.RETRY
         }
