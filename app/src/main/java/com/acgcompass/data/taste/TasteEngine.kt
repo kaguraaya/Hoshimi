@@ -103,7 +103,7 @@ class TasteEngine @Inject constructor(
 
     /**
      * 当前画像「算出来的分数」的指纹：输入指纹 + 模型版本 + 匹配度分支 + 应用版本。相同就说明分数和上次一样，
-     * 为你排行、探索队列可以直接沿用存下来的结果。没有可用画像时为 null。
+     * 为你推荐、探索队列可以直接沿用存下来的结果。没有可用画像时为 null。
      */
     fun inputsKey(): String? {
         val base = inputsKeyBase
@@ -124,7 +124,7 @@ class TasteEngine @Inject constructor(
 
     /**
      * 已评分作品的回测（[com.acgcompass.domain.taste.TasteBacktest]）：每次重建画像后在后台按 5 折重算，
-     * 期间为 null。详情页、为你排行的「回测匹配度 / 回测预计评分」和口味画像页的关联度都读它。
+     * 期间为 null。详情页、为你推荐的「回测匹配度 / 回测预计评分」和口味画像页的关联度都读它。
      */
     fun observeBacktest(): StateFlow<com.acgcompass.domain.taste.TasteBacktest?> = backtestState.asStateFlow()
 
@@ -659,7 +659,7 @@ class TasteEngine @Inject constructor(
 
     /**
      * 一批作品的轻量分（[LightScore]，不带推荐理由，分数和完整打分相同）：先查缓存（画像输入没变时重启应用也能命中），
-     * 缺的才算。为你排行、探索队列、今晚看什么的粗排共用。画像不可用时返回空表。
+     * 缺的才算。为你推荐、探索队列、今晚看什么的粗排共用。画像不可用时返回空表。
      */
     suspend fun lightScores(features: Map<String, WorkFeature>): Map<String, LightScore> = withContext(dispatchers.io) {
         if (features.isEmpty()) return@withContext emptyMap()

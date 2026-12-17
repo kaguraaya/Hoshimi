@@ -216,7 +216,7 @@ class DiscoverViewModel @Inject constructor(
     val tab: StateFlow<DiscoverTab> = _tab.asStateFlow()
 
     init {
-        // 别的页面请求切到某个分区（新手任务的「为你排行」）：切过去，然后清掉请求。
+        // 别的页面请求切到某个分区（新手任务的「为你推荐」）：切过去，然后清掉请求。
         viewModelScope.launch {
             DiscoverTabRequest.requested.collect { requested ->
                 if (requested != null) {
@@ -320,7 +320,7 @@ class DiscoverViewModel @Inject constructor(
     /** 切换发现页分区。 */
     fun onTabSelect(tab: DiscoverTab) {
         _tab.value = tab
-        // 看过「为你排行」：新手任务里「知道它在哪」这一步就算完成。
+        // 看过「为你推荐」：新手任务里「知道它在哪」这一步就算完成。
         if (tab == DiscoverTab.TASTE) {
             viewModelScope.launch {
                 runCatchingCancellable {

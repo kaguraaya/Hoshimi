@@ -45,12 +45,12 @@ import com.acgcompass.core.ui.ScreenContentPadding
 import com.acgcompass.domain.taste.PoolExpansion
 import com.acgcompass.domain.taste.WorkFormat
 
-/** 口味排行的独立页面（从口味画像页进入）。 */
+/** 「为你推荐」的独立页面（从口味画像页进入）。 */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TasteRankingRoute(onBack: () -> Unit, onOpenWork: (String) -> Unit) {
     AcgScreenScaffold(
-        title = "口味排行",
+        title = "为你推荐",
         navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
         },
@@ -63,7 +63,7 @@ fun TasteRankingRoute(onBack: () -> Unit, onOpenWork: (String) -> Unit) {
     }
 }
 
-/** 口味排行列表（发现页「为你排行」分区和独立页面共用）。下拉重新计算。 */
+/** 口味排行列表（发现页「为你推荐」分区和独立页面共用）。下拉重新计算。 */
 @Composable
 fun TasteRankingBoard(
     onOpenWork: (String) -> Unit,

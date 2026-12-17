@@ -37,7 +37,7 @@ class BacktestEntry(
 }
 
 /**
- * 详情页 / 为你排行展示用的回测值（按当前分支算好）；[prediction] 是那一折的完整预测（含分布）。
+ * 详情页 / 为你推荐展示用的回测值（按当前分支算好）；[prediction] 是那一折的完整预测（含分布）。
  * [updating] 为 true：画像刚重建、新的回测还没算完，这是上一次回测的结果（或评分前的画像给出的值，见 [TasteBacktest.provisional]）。
  */
 data class BacktestView(
@@ -52,7 +52,7 @@ data class BacktestView(
 
 /**
  * 已评分作品的回测：分 [TasteSelfCheck.DEFAULT_FOLDS] 份，每次用其余几份建画像（作品库、收藏信号、标签分类和 App 一样），
- * 给留出的那份打分。详情页、为你排行里已评分作品的「回测匹配度」「回测预计评分」都来自这里——
+ * 给留出的那份打分。详情页、为你推荐里已评分作品的「回测匹配度」「回测预计评分」都来自这里——
  * 不是把你的评分换算出来的数。
  */
 class TasteBacktest(val entries: Map<String, BacktestEntry>, val updating: Boolean = false) {

@@ -35,7 +35,7 @@ enum class DiscoverTab(val label: String) {
     RANKING("榜单"),
 
     /** 本地作品库按我的口味匹配度排序。 */
-    TASTE("为你排行"),
+    TASTE("为你推荐"),
 
     /** 评分差异榜。 */
     SCORE_DIFF("评分差异"),

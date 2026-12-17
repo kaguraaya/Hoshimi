@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.acgcompass.core.designsystem.FlatFilterChip
 
 /**
- * 发现 → 筛选的展开面板：每组一行小标题 + 一行可横向滑动的选项药丸（和「为你排行」的筛选面板同一种写法）。
+ * 发现 → 筛选的展开面板：每组一行小标题 + 一行可横向滑动的选项药丸（和「为你推荐」的筛选面板同一种写法）。
  * 面板跟着列表一起滚，自己不再套一层滚动。
  */
 @Composable

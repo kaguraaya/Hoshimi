@@ -208,7 +208,7 @@ fun AppNavHost(
                 },
                 onOpenFirstRunStep = { destination ->
                     if (destination == com.acgcompass.domain.onboarding.FirstRunDestination.DISCOVER_RANKING) {
-                        // 和底栏「发现 → 为你排行」是同一个页面。
+                        // 和底栏「发现 → 为你推荐」是同一个页面。
                         com.acgcompass.feature.discover.DiscoverTabRequest.request(
                             com.acgcompass.feature.discover.DiscoverTab.TASTE,
                         )

@@ -156,7 +156,7 @@ object ExploreRanker {
     /**
      * @param discoveryShare 跨界名额占比（推荐偏好）。
      * @param random 不为 null 时在更宽的高分段里按效用加权随机挑（Gumbel 噪声，分数越高越容易被挑中），
-     *   每次进来的顺序不再和「为你排行」一模一样；为 null 时完全确定（测试用）。
+     *   每次进来的顺序不再和「为你推荐」一模一样；为 null 时完全确定（测试用）。
      */
     fun buildBatch(
         candidates: List<Candidate>,

@@ -27,7 +27,7 @@ internal fun BackgroundTaskKind.description(): String = when (this) {
     BackgroundTaskKind.FEATURE_ENRICHMENT -> "给本地作品补标签、评分人数、Staff 等，口味匹配度要用"
     BackgroundTaskKind.RATING_BACKFILL -> "给只有一个平台评分的动画去 AniList、Tenrai 等平台找评分"
     BackgroundTaskKind.CACHE_FILL -> "使用应用时按各数据源限速慢慢补充公开资料，和「缓存管理」页显示的是同一份记录"
-    BackgroundTaskKind.POOL_EXPAND -> "在「为你排行」里点「补充作品库」时运行"
+    BackgroundTaskKind.POOL_EXPAND -> "在「为你推荐」里点「补充作品库」时运行"
     BackgroundTaskKind.AUTO_BACKUP -> "每周一次，写完读回检查"
     BackgroundTaskKind.DETAIL_EXTRAS -> "打开详情页时拉评论摘要和角色 · Staff，这里记最近一次的结果"
     BackgroundTaskKind.DETAIL_RATINGS ->

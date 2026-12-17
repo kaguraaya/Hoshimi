@@ -155,7 +155,7 @@ fun TasteProfileScreen(
         },
         actions = {
             IconButton(onClick = onOpenRanking) {
-                Icon(Icons.Outlined.Leaderboard, contentDescription = "口味排行")
+                Icon(Icons.Outlined.Leaderboard, contentDescription = "为你推荐")
             }
         },
     ) { innerPadding ->

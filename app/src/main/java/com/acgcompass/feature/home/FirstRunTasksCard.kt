@@ -28,7 +28,7 @@ import com.acgcompass.domain.onboarding.FirstRunStep
 import com.acgcompass.domain.onboarding.FirstRunTasks
 
 /**
- * 首页新手任务卡：评几部看过的动画 → 看口味画像 →（可选）AI 细分标签 → 知道「为你排行」在哪 → 知道备份在哪。
+ * 首页新手任务卡：评几部看过的动画 → 看口味画像 →（可选）AI 细分标签 → 知道「为你推荐」在哪 → 知道备份在哪。
  * 平时只展开下一步的说明，其余每步一行；「收起」折叠成一行，点一下再展开；「不再显示」才从首页拿掉。
  */
 @Composable

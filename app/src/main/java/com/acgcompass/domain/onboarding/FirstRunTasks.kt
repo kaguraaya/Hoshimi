@@ -8,7 +8,7 @@ enum class FirstRunStep(val key: String, val title: String, val optional: Boolea
     RATE("rate", "评几部看过的动画"),
     PROFILE("taste_profile", "看看「我的 → 口味画像」"),
     AI_TAGS("ai_tags", "用 AI 细分标签（可选）", optional = true),
-    RECOMMEND("recommendations", "知道「为你排行」在哪"),
+    RECOMMEND("recommendations", "知道「为你推荐」在哪"),
     BACKUP("backup", "知道备份在哪"),
 }
 
@@ -66,7 +66,7 @@ data class FirstRunTasks(
             "建议用：把本地分不准的社区标签交给 AI 细分，画像会更准。要先在设置里填你自己的 AI Key，会产生少量费用；不开也能用。"
         }
         FirstRunStep.RECOMMEND ->
-            "在「发现 → 为你排行」：按你的口味给作品库排序。现在评分还少，排得不准，先知道在哪、有什么用就行；" +
+            "在「发现 → 为你推荐」：按你的口味给作品库排序。现在评分还少，排得不准，先知道在哪、有什么用就行；" +
                 "评满 $BACKTEST_MIN_RATED 部以后再常来看。"
         FirstRunStep.BACKUP -> "数据只存在这台设备上，在「我的 → 备份与导出」里可以导出备份。"
     }
