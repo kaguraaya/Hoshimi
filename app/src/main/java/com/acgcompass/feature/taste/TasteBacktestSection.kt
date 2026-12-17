@@ -12,11 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.acgcompass.core.designsystem.PrismCard
+import com.acgcompass.domain.taste.LedgerReconciliation
 import com.acgcompass.domain.taste.TasteBacktest
 import com.acgcompass.domain.taste.TasteMatchBranch
+import kotlin.math.roundToInt
 
 /**
- * 评分和口味的关系（回测）：你的评分和口味匹配度的排序关联，以及预计评分的回测误差。
+ * 评分和口味的关系（回测）：你的评分和口味匹配度的排序关联，以及预计评分的回测平均差。
  * 只描述统计上的关系，不推断「你打分有百分之几看口味」。
  */
 @Composable
@@ -26,19 +28,16 @@ internal fun TasteBacktestSection(branch: TasteMatchBranch, backtest: TasteBackt
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("评分和口味的关系（回测）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("评分和口味的关系", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             when {
-                backtest == null -> Note("回测计算中：重建口味画像后，后台约一分钟算完")
-                backtest.entries.isEmpty() -> Note("评过分的作品少于 ${TasteBacktest.MIN_RATED} 部，暂不回测")
+                backtest == null -> Note("正在计算，大约一分钟")
+                backtest.entries.isEmpty() -> Note("评满 ${TasteBacktest.MIN_RATED} 部后显示")
                 else -> {
-                    if (backtest.updating) Note("画像刚更新，正在重新回测；下面先显示上一次的结果")
+                    if (backtest.updating) Note("正在按新的画像重算，先显示上次的结果")
                     BacktestLines(branch, backtest)
                 }
             }
-            Note(
-                "回测：把你评过的作品分成 5 份，每次用其余作品建画像，再给留出的那份打分；" +
-                    "所以这些数是算法自己算出来的，不是按你的评分换算的。",
-            )
+            Note("怎么算的：每次拿出一部分你评过的作品，只用其余作品给它们打分，再和你的实际评分比。")
         }
     }
 }
@@ -46,21 +45,49 @@ internal fun TasteBacktestSection(branch: TasteMatchBranch, backtest: TasteBackt
 @Composable
 private fun BacktestLines(branch: TasteMatchBranch, backtest: TasteBacktest) {
     backtest.coupling(branch)?.let { r ->
-        Line("评分和口味匹配度（${branch.label}）的关联", "%.2f".format(r))
+        Line("你的评分和口味匹配度的关联", "%.2f".format(r))
         Note(couplingMeaning(r))
     }
-    val mae = backtest.ratingMae
-    val rho = backtest.ratingSpearman
-    if (mae != null && rho != null) {
-        Line("预计评分和你的实际评分", "平均差 %.2f 分 · 排序一致 %.2f".format(mae, rho))
+    backtest.ratingMae?.let { mae ->
+        Line("预计评分和你的评分平均差", "%.1f 分".format(mae))
     }
 }
 
+/**
+ * 打分前的预计准不准：在详情页或探索队列看过预计评分、之后才打分的作品，按当时的预计和实际评分对账。
+ * 作品太少时比例起伏太大，只说还差几部。
+ */
+@Composable
+internal fun PredictionReconciliationSection(reconciliation: LedgerReconciliation) {
+    PrismCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("打分前的预计准不准", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            val share = reconciliation.withinOneShare
+            val mae = reconciliation.mae
+            when {
+                share != null && mae != null -> {
+                    Line("相差 1 分以内", "${(share * PERCENT).roundToInt()}%")
+                    Line("平均差", "%.1f 分".format(mae))
+                    Note("共 ${reconciliation.count} 部。")
+                }
+                reconciliation.count == 0 -> Note("还没有可以对比的作品。")
+                else -> Note("现在有 ${reconciliation.count} 部，满 ${LedgerReconciliation.MIN_SAMPLES} 部后显示。")
+            }
+            Note("看到预计评分以后才打分的作品，会拿当时的预计和你的评分对比。")
+        }
+    }
+}
+
+private const val PERCENT = 100
+
 /** 关联的读法（统计说法）。 */
 internal fun couplingMeaning(r: Double): String = when {
-    r >= STRONG -> "关联较强：口味越对的作品，你打分通常也越高"
-    r >= WEAK -> "有一定关联：口味对的作品你常打高分，但打分也明显看别的（例如口碑、剧情完成度）"
-    else -> "关联不大：你的打分主要不由口味契合决定，口味很对但分数一般的情况会比较常见"
+    r >= STRONG -> "关联较强：口味越对，你通常打分越高"
+    r >= WEAK -> "有一定关联：口味对的作品你常打高分，但你也看剧情、制作等别的方面"
+    else -> "关联不大：你打分主要看别的方面，口味很对但分数一般的情况比较常见"
 }
 
 private const val STRONG = 0.4

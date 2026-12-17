@@ -74,6 +74,7 @@ fun TasteProfileRoute(
     val tagClassifyProgress by viewModel.tagClassifyProgress.collectAsStateWithLifecycle()
     val advancedProfile by viewModel.advancedProfile.collectAsStateWithLifecycle()
     val backtest by viewModel.backtest.collectAsStateWithLifecycle()
+    val reconciliation by viewModel.reconciliation.collectAsStateWithLifecycle()
     val dimensionSummary by viewModel.dimensionSummary.collectAsStateWithLifecycle()
     val processingSummary by viewModel.processingSummary.collectAsStateWithLifecycle()
     val classificationState by viewModel.classificationState.collectAsStateWithLifecycle()
@@ -102,6 +103,7 @@ fun TasteProfileRoute(
         // 12 维引擎画像，供画像页展示更丰富的维度 / 组合 / 概况。
         advancedProfile = advancedProfile,
         backtest = backtest,
+        reconciliation = reconciliation,
         // AI 升维效果摘要（把多少兜底为「题材」的标签细化到了哪些精确维度）。
         dimensionSummary = dimensionSummary,
         processingSummary = processingSummary,
@@ -134,6 +136,7 @@ fun TasteProfileScreen(
     tagClassifyProgress: TagClassifyProgress? = null,
     advancedProfile: AdvancedTasteProfile? = null,
     backtest: com.acgcompass.domain.taste.TasteBacktest? = null,
+    reconciliation: com.acgcompass.domain.taste.LedgerReconciliation? = null,
     dimensionSummary: TagDimensionSummary? = null,
     processingSummary: TasteProcessingSummary? = null,
     manualReviewCount: Int = 0,
@@ -373,6 +376,7 @@ fun TasteProfileScreen(
                 advancedProfile?.takeIf { it.isUsable }?.let { adv ->
                     ProfileOverviewSection(adv)
                     if (adv.tasteFit != null) TasteBacktestSection(adv.matchBranch, backtest)
+                    if (adv.divergence != null) reconciliation?.let { PredictionReconciliationSection(it) }
                 }
             }
         }

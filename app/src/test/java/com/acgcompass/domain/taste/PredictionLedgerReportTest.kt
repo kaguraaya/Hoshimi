@@ -57,3 +57,42 @@ class PredictionLedgerReportTest : StringSpec({
         TasteModelVersion.of(DivergenceOptions(perUserGate = true, scale = ScaleMode.QUANTILE)) shouldBe "gate3-q"
     }
 })
+
+class PredictionLedgerReconcileTest : StringSpec({
+    fun entry(id: String, predicted: Double?, actual: Int, createdAt: Long, version: String = "gate3") =
+        LedgerEntry(id, version, PredictionContext.DETAIL, predicted, null, null, 60, actual, 100, createdAt)
+
+    "each work counts once, using its earliest prediction" {
+        val rows = listOf(
+            entry("1", 9.0, 7, createdAt = 50),
+            entry("1", 7.0, 7, createdAt = 10),
+            entry("2", 6.0, 8, createdAt = 20),
+            entry("3", 7.0, 8, createdAt = 30),
+            entry("4", null, 8, createdAt = 5),
+        )
+
+        val result = PredictionLedgerReport.reconcile(rows)
+
+        result.count shouldBe 3
+        result.withinOne shouldBe 2 // 7→7、7→8 在 1 分以内，6→8 差 2 分
+        result.mae!! shouldBe (1.0 plusOrMinus 1e-9)
+        result.withinOneShare.shouldBeNull()
+        result.missing shouldBe LedgerReconciliation.MIN_SAMPLES - 3
+    }
+
+    "the share shows once there are enough works" {
+        val rows = (1..LedgerReconciliation.MIN_SAMPLES).map { entry("$it", if (it <= 7) 8.0 else 5.0, 8, it.toLong()) }
+
+        val result = PredictionLedgerReport.reconcile(rows)
+
+        result.withinOneShare!! shouldBe (0.7 plusOrMinus 1e-9)
+        result.missing shouldBe 0
+    }
+
+    "no predictions means nothing to reconcile" {
+        val result = PredictionLedgerReport.reconcile(listOf(entry("1", null, 8, 1)))
+
+        result.count shouldBe 0
+        result.mae.shouldBeNull()
+    }
+})
