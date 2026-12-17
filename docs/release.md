@@ -12,7 +12,7 @@
 
 ## 2. 发版前核对
 
-1. 单元测试、ktlint、detekt 全部通过（CI 在每个 PR 上运行）。
+1. 单元测试、ktlint、detekt 全部通过（CI 在每次推送和每个 PR 上运行）。
 2. 打开 R8 打一次正式包，装到真机上走一遍：首页、详情、搜索、同步、备份导出与导入、Bangumi 登录。
    R8 规则在 `app/proguard-rules.pro`；序列化、Room、Retrofit 依赖库自带的规则已覆盖，新增反射用法时要补规则。
 3. `apksigner verify --print-certs` 确认证书与以往版本一致（否则无法覆盖安装）；确认 `BuildConfig` 里的 client secret 为空。

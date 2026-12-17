@@ -1,8 +1,9 @@
 name: Android CI
 
+# main 和其它分支的推送都跑（发版前先把分支推上来看检查结果）；release-check/** 只用来核对签名，不跑。
 on:
   push:
-    branches: [main]
+    branches: ['**', '!release-check/**']
   pull_request:
 
 concurrency:
@@ -15,23 +16,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # 开源的缓存实现（基于 actions/cache，只缓存 Gradle 用户目录），和以前的版本一致。
+          cache-provider: basic
 
       - name: Unit tests, ktlint and detekt
         run: ./gradlew :app:testDebugUnitTest :app:ktlintCheck :app:detekt --continue --stacktrace
 
       - name: Upload reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports
           path: |
