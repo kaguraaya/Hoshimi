@@ -13,7 +13,7 @@ import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.SettingsState
 import com.acgcompass.data.datastore.ThemeMode
-import com.acgcompass.data.datastore.bangumiTokenRoute
+import com.acgcompass.data.datastore.bangumiApiTokenRoute
 import com.acgcompass.domain.connectivity.ConnectionTarget
 import com.acgcompass.domain.connectivity.ConnectionTester
 import com.acgcompass.domain.model.ThemePreset
@@ -254,6 +254,8 @@ class SettingsViewModel @Inject constructor(
             )
             if (!merged.hasAnyValue()) return@launch
             credentialStore.put(source, merged)
+            // 换了 Token 可能就换了账号：用户名作废，下次同步重新读账号信息。
+            if (source == SourceId.BANGUMI && tokenDraft != null) settingsDataStore.clearBangumiUsername()
             // 保存后立即清空草稿与临时显示，明文不在 UI 残留。
             mutateEdit(source) { it.copy(drafts = emptyMap(), revealed = emptySet()) }
             saveNotice.value = true
@@ -265,7 +267,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             credentialStore.clear(source)
             if (source == SourceId.BANGUMI) {
-                settingsDataStore.setBangumiUsername("")
+                // 写空串会被忽略，要显式清掉；否则下次登录别的账号时同步会沿用旧用户名。
+                settingsDataStore.clearBangumiUsername()
             }
             mutateEdit(source) {
                 it.copy(drafts = emptyMap(), revealed = emptySet(), test = ConnectionTestState())
@@ -455,8 +458,9 @@ class SettingsViewModel @Inject constructor(
             customDraft = local.bangumiCustomDraft,
             consent = settings.bangumiNonOfficialTokenConsent,
             isOfficial = official,
-            tokenNotForwarded = settings.bangumiTokenRoute() == BangumiTokenRoute.NOT_FORWARDED,
+            tokenNotForwarded = settings.bangumiApiTokenRoute() == BangumiTokenRoute.NOT_FORWARDED,
             oauthViaRelay = settings.bangumiOAuthViaRelay,
+            syncViaRelay = settings.bangumiSyncViaRelay,
         )
     }
 
@@ -491,6 +495,18 @@ class SettingsViewModel @Inject constructor(
     /** 一键登录是否经登录中转服务。 */
     fun onBangumiOAuthRelayChange(enabled: Boolean) {
         viewModelScope.launch { settingsDataStore.setBangumiOAuthViaRelay(enabled) }
+    }
+
+    /** 账号信息和收藏是否经登录中转服务同步。 */
+    fun onBangumiSyncRelayChange(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsDataStore.setBangumiSyncViaRelay(enabled)
+            _dataOpMessage.value = if (enabled) {
+                "已开启经登录中转同步，下次同步收藏时生效"
+            } else {
+                "已关闭经登录中转同步，账号信息和收藏改回按 API 地址设置同步"
+            }
+        }
     }
 
     /** 确认或取消「非官方 API + 个人 Token」隐私风险。 */

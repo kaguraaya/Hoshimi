@@ -63,6 +63,10 @@ class AppShellViewModel @Inject constructor(
     val accountSwitch: StateFlow<Pair<String, String>?> = settingsDataStore.pendingAccountSwitch
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** 等着问要不要经登录中转同步：现在为什么同步不了的一句话。 */
+    val relayOffer: StateFlow<String?> = syncManager.relayOffer
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     init {
         viewModelScope.launch { undoController.requests.collect { _undo.value = it } }
         viewModelScope.launch {
@@ -135,6 +139,18 @@ class AppShellViewModel @Inject constructor(
                 choice == AccountSwitchChoice.CANCEL -> "已暂停同步，下次同步时会再询问"
                 result is AppResult.Success -> "已切换账号并完成同步"
                 else -> "已处理旧账号的收藏，同步暂未完成，可以稍后再试"
+            }
+        }
+    }
+
+    /** 回应「经登录中转同步收藏？」：开启后马上同步一次，结果用提示条告诉用户。 */
+    fun onAnswerRelayOffer(enable: Boolean) {
+        viewModelScope.launch {
+            if (enable) _notice.value = "已开启经登录中转同步，正在同步收藏…"
+            _notice.value = when (val result = syncManager.answerRelayOffer(enable)) {
+                null -> "可以随时在「设置 → 数据源 → Bangumi」打开经登录中转同步"
+                is AppResult.Success -> "经登录中转同步完成：新增 ${result.data.added} · 更新 ${result.data.updated}"
+                is AppResult.Failure -> "经登录中转同步没成功：${result.error.cause}"
             }
         }
     }

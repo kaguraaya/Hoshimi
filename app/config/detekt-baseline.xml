@@ -83,7 +83,7 @@
     <ID>LongParameterList:StateScaffold.kt$( state: UiState&lt;T&gt;, modifier: Modifier = Modifier, onRetry: () -&gt; Unit = {}, onCta: (Cta) -&gt; Unit = {}, onOpenDoc: (String) -&gt; Unit = {}, content: @Composable (T) -&gt; Unit, )</ID>
     <ID>LongParameterList:TimeMachineScreen.kt$( state: UiState&lt;TimeMachineUiState&gt;, message: String? = null, syncing: Boolean = false, onSyncFromBangumi: () -&gt; Unit = {}, onMessageShown: () -&gt; Unit = {}, onOpenWork: (String) -&gt; Unit = {}, modifier: Modifier = Modifier, )</ID>
     <ID>LongParameterList:VisualNovelRepositoryImpl.kt$VisualNovelRepositoryImpl$( private val remote: VndbRemoteDataSource, private val bangumi: BangumiRemoteDataSource, private val database: AcgCompassDatabase, private val workDao: WorkDao, private val ratingDao: RatingDao, private val sourceLinkDao: SourceLinkDao, private val cacheDao: CacheDao, private val rankingDao: VndbRankingCacheDao, private val tagWriter: WorkTagWriter, private val settings: SettingsDataStore, private val json: Json, )</ID>
-    <ID>LoopWithTooManyJumpStatements:BangumiSyncManager.kt$BangumiSyncManager$while</ID>
+    <ID>LoopWithTooManyJumpStatements:BangumiCollectionFetcher.kt$BangumiCollectionFetcher$while</ID>
     <ID>LoopWithTooManyJumpStatements:CacheRepositoryImpl.kt$CacheRepositoryImpl$for</ID>
     <ID>LoopWithTooManyJumpStatements:ComputeTasteMatchUseCase.kt$ComputeTasteMatchUseCase$for</ID>
     <ID>LoopWithTooManyJumpStatements:DataSourceOrchestrator.kt$DefaultDataSourceOrchestrator$for</ID>
@@ -408,7 +408,7 @@
     <ID>ReturnCount:BangumiMappers.kt$fun BangumiRatingDto?.toRatingEntry(): RatingEntry?</ID>
     <ID>ReturnCount:BangumiMappers.kt$internal fun deriveBangumiStatus(date: String?, episodes: Int?): ReleaseStatus</ID>
     <ID>ReturnCount:BangumiOAuthViewModel.kt$BangumiOAuthViewModel$fun onRedirect(url: String)</ID>
-    <ID>ReturnCount:BangumiSyncManager.kt$BangumiSyncManager$private suspend fun runSyncInternal(): AppResult&lt;SyncReport&gt;</ID>
+    <ID>ReturnCount:BangumiSyncManager.kt$BangumiSyncManager$private suspend fun runSyncInternal(mode: SyncMode): AppResult&lt;SyncReport&gt;</ID>
     <ID>ReturnCount:BuildTasteProfileUseCase.kt$BuildTasteProfileUseCase$private fun quantile(values: List&lt;Double&gt;, q: Double): Double</ID>
     <ID>ReturnCount:CrossSourceLinker.kt$CrossSourceLinker$suspend fun enrich(workId: String, priority: RequestPriority = RequestPriority.FOREGROUND)</ID>
     <ID>ReturnCount:CrossSourceMerge.kt$private fun mediaTypesConflict( a: com.acgcompass.domain.model.MediaType, b: com.acgcompass.domain.model.MediaType, ): Boolean</ID>

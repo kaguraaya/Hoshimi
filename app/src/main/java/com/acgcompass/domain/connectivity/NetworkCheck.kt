@@ -36,6 +36,11 @@ enum class NetworkCheckItem(
         NetworkCapability.BANGUMI_ACCOUNT,
         "本机的收藏和评分不受影响，连上以后会接着同步。",
     ),
+    SYNC_RELAY(
+        "个人同步中转",
+        null,
+        "只影响经登录中转同步收藏；关掉这个选项后收藏按 API 地址设置同步，本机的收藏和评分不受影响。",
+    ),
     ALTERNATE(
         "另一个 API 地址",
         null,

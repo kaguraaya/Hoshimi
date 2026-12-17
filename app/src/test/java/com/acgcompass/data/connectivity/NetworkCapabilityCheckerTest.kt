@@ -165,6 +165,7 @@ class NetworkCapabilityCheckerTest {
             credentialStore = NoCredentials,
             settingsDataStore = settings,
             recorder = recorder,
+            oauthRelayBaseUrl = "https://worker.example/oauth/",
         )
     }
 

@@ -30,7 +30,8 @@ class BangumiSyncWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = runCatchingCancellable {
         // 未配置时不重试（用户尚未登录 Bangumi），直接成功结束。
         if (!syncManager.isConfigured()) return Result.success()
-        when (val result = syncManager.syncCollections()) {
+        // 后台定时同步只拉有变化的收藏（每周完整一次），经登录中转时省请求。
+        when (val result = syncManager.syncCollections(SyncMode.AUTO)) {
             is AppResult.Success -> Result.success()
             is AppResult.Failure ->
                 if (result.error.isTransient() && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()

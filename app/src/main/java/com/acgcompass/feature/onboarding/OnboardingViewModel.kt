@@ -86,6 +86,7 @@ class OnboardingViewModel @Inject constructor(
             setup.bangumiToken.trim().takeIf { it.isNotEmpty() }?.let { token ->
                 val existing = runCatchingCancellable { credentialStore.get(SourceId.BANGUMI) }.getOrNull()
                 credentialStore.put(SourceId.BANGUMI, (existing ?: SecretBundle()).copy(token = token))
+                settingsDataStore.clearBangumiUsername()
             }
             setup.aiApiKey.trim().takeIf { it.isNotEmpty() }?.let { key ->
                 val existing = runCatchingCancellable { credentialStore.get(SourceId.AI_PROVIDER) }.getOrNull()

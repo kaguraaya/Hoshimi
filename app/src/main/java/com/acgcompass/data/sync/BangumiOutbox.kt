@@ -57,10 +57,11 @@ class BangumiOutbox @Inject constructor(
      */
     suspend fun pushPending(onlyWorkIds: Collection<String>? = null): AppResult<Int> = withContext(dispatchers.io) {
         val canPushNow = canPush()
+        val switching = canPushNow && accountSwitchPending()
         val result = pushPendingLocked(onlyWorkIds)
         // 每次运行都记一笔（包括没有要推送的），「后台任务」页才能看出它确实跑过。
         taskRecorder.finish(com.acgcompass.domain.model.BackgroundTaskKind.OUTBOX, result) { pushed ->
-            outboxSummary(canPushNow, pushed)
+            outboxSummary(canPushNow, pushed, switching)
         }
         result
     }
@@ -68,6 +69,8 @@ class BangumiOutbox @Inject constructor(
     private suspend fun pushPendingLocked(onlyWorkIds: Collection<String>?): AppResult<Int> = lock.withLock {
         val username = settingsDataStore.bangumiUsername.first()
         if (!canPush() || username == null) return@withLock AppResult.Success(0)
+        // 换了账号还没处理：本地这些修改属于旧账号，不能推到新账号上，等用户在换账号提示里选好（合并后会推送）。
+        if (accountSwitchPending()) return@withLock AppResult.Success(0)
         val filter = onlyWorkIds?.toSet()
         val pending = userCollectionDao.getAll()
             .filter { it.isPushable() && (filter == null || it.localWorkId in filter) }
@@ -75,15 +78,24 @@ class BangumiOutbox @Inject constructor(
         for (record in pending) {
             when (val result = pushOne(username, record)) {
                 is AppResult.Success -> if (result.data) pushed += 1
-                is AppResult.Failure -> if (result.error.isTransient()) {
-                    return@withLock AppResult.Failure(
-                        result.error,
-                    )
+                // 临时问题留待下次重试；登录失效或个人请求发不出去时，后面每条都会同样失败，也立即停下，
+                // 剩下的记录留到下次，不逐条再请求一遍。
+                is AppResult.Failure -> if (result.error.stopsOutbox()) {
+                    return@withLock AppResult.Failure(result.error)
                 }
             }
         }
         AppResult.Success(pushed)
     }
+
+    /**
+     * 有没有还没处理的换账号：已经弹出了换账号提示，或者现在登录的账号和上次同步的不一样（同步还没来得及发现）。
+     */
+    private suspend fun accountSwitchPending(): Boolean = isAccountSwitchPending(
+        promptShown = settingsDataStore.pendingAccountSwitch.first() != null,
+        currentUser = settingsDataStore.bangumiUsername.first(),
+        lastSyncedUser = settingsDataStore.lastSyncedBangumiUser.first(),
+    )
 
     /** 待推送的记录条数。 */
     suspend fun pendingCount(): Int = withContext(dispatchers.io) {
@@ -197,8 +209,16 @@ class BangumiOutboxWorker @AssistedInject constructor(
 }
 
 /** 推送结果的一句话说明。 */
-internal fun outboxSummary(canPush: Boolean, pushed: Int): String = when {
+internal fun outboxSummary(canPush: Boolean, pushed: Int, accountSwitchPending: Boolean = false): String = when {
     !canPush -> "没登录 Bangumi（或没确认非官方地址），不推送"
+    accountSwitchPending -> "换了 Bangumi 账号，等处理完旧账号的收藏再推送"
     pushed > 0 -> "推送了 $pushed 条"
     else -> "没有要推送的修改"
 }
+
+/** 换账号还没处理：提示已经弹出，或者现在的账号和上次同步的账号都知道、但不一样。 */
+internal fun isAccountSwitchPending(promptShown: Boolean, currentUser: String?, lastSyncedUser: String?): Boolean =
+    promptShown || (currentUser != null && lastSyncedUser != null && currentUser != lastSyncedUser)
+
+/** 推送遇到这类失败时停下：临时问题（网络、服务端、限流）下次再试；登录失效、个人请求发不出去时后面每条都会同样失败。 */
+internal fun AppError.stopsOutbox(): Boolean = isTransient() || this is AppError.Unauthorized

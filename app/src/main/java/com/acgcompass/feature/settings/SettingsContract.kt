@@ -295,6 +295,7 @@ enum class BangumiApiMode { OFFICIAL, COMMUNITY, CUSTOM }
  * @property loggedIn 是否已保存 Bangumi 登录凭据（只看元数据，不读明文）。
  * @property tokenNotForwarded 当前地址不会把登录凭据转给 Bangumi（内置反代已实测，或这里实测出来）。
  * @property oauthViaRelay 一键登录是否经登录中转服务。
+ * @property syncViaRelay 账号信息和收藏是否经登录中转服务同步。
  */
 data class BangumiApiUiState(
     val mode: BangumiApiMode = BangumiApiMode.OFFICIAL,
@@ -306,6 +307,7 @@ data class BangumiApiUiState(
     val loggedIn: Boolean = false,
     val tokenNotForwarded: Boolean = false,
     val oauthViaRelay: Boolean = true,
+    val syncViaRelay: Boolean = false,
 )
 
 /**
@@ -314,4 +316,12 @@ data class BangumiApiUiState(
  */
 val BANGUMI_API_CANDIDATES: List<Pair<String, String>> = listOf(
     "bgmapi.anibt.net" to "https://bgmapi.anibt.net/",
+)
+
+/** 登录中转服务的两个开关：一键登录经不经它、账号信息和收藏经不经它同步。 */
+internal data class BangumiRelayToggles(
+    val loginViaRelay: Boolean,
+    val syncViaRelay: Boolean,
+    val onLoginRelayChange: (Boolean) -> Unit,
+    val onSyncRelayChange: (Boolean) -> Unit,
 )

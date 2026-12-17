@@ -561,6 +561,14 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[SettingsKeys.BANGUMI_OAUTH_VIA_RELAY] = enabled }
     }
 
+    /** 登录后的账号信息和收藏是否经登录中转服务同步。 */
+    val bangumiSyncViaRelay: Flow<Boolean> =
+        dataStore.data.map { it[SettingsKeys.BANGUMI_SYNC_VIA_RELAY] ?: SettingsState.DEFAULT_BANGUMI_SYNC_VIA_RELAY }
+
+    suspend fun setBangumiSyncViaRelay(enabled: Boolean) {
+        dataStore.edit { it[SettingsKeys.BANGUMI_SYNC_VIA_RELAY] = enabled }
+    }
+
     /** 设置是否允许把短评发给 AI。 */
     suspend fun setAllowAiAnalyzeReviews(enabled: Boolean) {
         dataStore.edit { it[SettingsKeys.ALLOW_AI_ANALYZE_REVIEWS] = enabled }
