@@ -368,6 +368,14 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[SettingsKeys.FIRST_RUN_TASKS_COLLAPSED] = collapsed }
     }
 
+    /** 详情页「口味匹配度 / 预计评分」的依据是否展开；默认只显示大字和横条。 */
+    val detailPredictionExpanded: Flow<Boolean> =
+        dataStore.data.map { it[SettingsKeys.DETAIL_PREDICTION_EXPANDED] ?: false }
+
+    suspend fun setDetailPredictionExpanded(expanded: Boolean) {
+        dataStore.edit { it[SettingsKeys.DETAIL_PREDICTION_EXPANDED] = expanded }
+    }
+
     /** 新手任务里已经打开过的页面（口味画像、推荐、备份）。 */
     val firstRunTasksSeen: Flow<Set<String>> = dataStore.data.map { it[SettingsKeys.FIRST_RUN_TASKS_SEEN].orEmpty() }
 

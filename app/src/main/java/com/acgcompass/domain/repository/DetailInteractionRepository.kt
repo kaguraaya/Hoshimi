@@ -30,6 +30,11 @@ interface DetailInteractionRepository {
     /** 推送失败的修改排进待推送队列，联网后自动重试。 */
     fun schedulePendingPush()
 
+    /** 口味匹配度和预计评分的依据（区间、9 分以上的可能、各部分贡献）是否展开；记住上次的选择。 */
+    val predictionDetailsExpanded: Flow<Boolean>
+
+    suspend fun setPredictionDetailsExpanded(expanded: Boolean)
+
     suspend fun markPersonalRecordSynced(workId: String, syncedAt: Long)
 
     suspend fun resolveBangumiSubjectId(work: Work): Int?

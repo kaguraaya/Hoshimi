@@ -100,6 +100,7 @@ fun DetailRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val aiMatch by viewModel.aiMatch.collectAsStateWithLifecycle()
+    val predictionExpanded by viewModel.predictionExpanded.collectAsStateWithLifecycle()
     val recordMessage by viewModel.recordMessage.collectAsStateWithLifecycle()
     val trashEntries by viewModel.trashEntries.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
@@ -120,6 +121,7 @@ fun DetailRoute(
             DetailScreen(
                 state = detail,
                 aiMatch = aiMatch,
+                predictionExpanded = predictionExpanded,
                 recordMessage = recordMessage,
                 trashNotice = trashNoticeOf(trashEntries),
                 actions = DetailScreenActions(
@@ -130,6 +132,7 @@ fun DetailRoute(
                     onAddMainline = viewModel::onAddMainlineToBacklog,
                     onAddAllSeries = viewModel::onAddAllSeriesToBacklog,
                     onAnalyzeMatchWithAi = viewModel::onAnalyzeMatchWithAi,
+                    onTogglePredictionDetails = viewModel::onTogglePredictionDetails,
                     onUpdateMyRecord = viewModel::onUpdateMyRecord,
                     onSyncVndbRecordToBangumi = viewModel::onSyncVndbRecordToBangumi,
                     onRetry = viewModel::retry,
@@ -155,6 +158,7 @@ fun DetailScreen(
     state: DetailUiState,
     modifier: Modifier = Modifier,
     aiMatch: AiMatchUi = AiMatchUi.Idle,
+    predictionExpanded: Boolean = false,
     recordMessage: String? = null,
     trashNotice: String? = null,
     actions: DetailScreenActions = DetailScreenActions(),
@@ -202,6 +206,7 @@ fun DetailScreen(
             decision = state.decision,
             aiMatch = aiMatch,
             onAnalyzeMatchWithAi = actions.onAnalyzeMatchWithAi,
+            details = PredictionDetails(predictionExpanded, actions.onTogglePredictionDetails),
         )
         WatchRouteSection(
             entries = state.routeEntries,
@@ -526,6 +531,7 @@ data class DetailScreenActions(
     val onAddMainline: () -> Unit = {},
     val onAddAllSeries: () -> Unit = {},
     val onAnalyzeMatchWithAi: () -> Unit = {},
+    val onTogglePredictionDetails: () -> Unit = {},
     val onUpdateMyRecord: (String?, Int?, Int?, String?, List<String>?, Boolean) -> Unit =
         { _, _, _, _, _, _ -> },
     val onSyncVndbRecordToBangumi: () -> Unit = {},

@@ -33,6 +33,7 @@ internal object SettingsKeys {
     val FIRST_RUN_TASKS_MODE = stringPreferencesKey("first_run_tasks_mode")
     val FIRST_RUN_TASKS_SEEN = stringSetPreferencesKey("first_run_tasks_seen")
     val FIRST_RUN_TASKS_COLLAPSED = booleanPreferencesKey("first_run_tasks_collapsed")
+    val DETAIL_PREDICTION_EXPANDED = booleanPreferencesKey("detail_prediction_expanded")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     val LIGHT_THEME_PRESET = stringPreferencesKey("light_theme_preset")
