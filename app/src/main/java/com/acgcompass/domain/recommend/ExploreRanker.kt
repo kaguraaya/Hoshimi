@@ -56,12 +56,15 @@ object ExploreRanker {
     /** 学习反馈所需的最少滑动次数（太少时不修正，避免一两次误触带偏整批）。 */
     private const val MIN_FEEDBACK = 4
 
-    /** 多样性权重：效用里扣掉与已入选卡片的最大题材相似度的比例。 */
     /** 随机组批时的高分段宽度（批大小的倍数）与扰动强度（效用以 0–1 计，0.06 约等于匹配度差 6 分内常会互换）。 */
     private const val RANDOM_SHORTLIST_FACTOR = 6
     private const val EXPLORATION_TEMPERATURE = 0.06
 
-    private const val DIVERSITY_WEIGHT = 0.18
+    /**
+     * 多样性权重：效用里扣掉与已入选卡片的最大题材相似度的比例。
+     * 题材指纹只留题材标签后，同样的力度分散得更多；0.1 时公开数据上的命中和原来的指纹配 0.18 相当，题材分散约是原来的两倍。
+     */
+    private const val DIVERSITY_WEIGHT = 0.10
 
     /** 每批跨界名额占比（推荐偏好里可以调，见 [RecommendPreferences.discoveryShare]）。 */
     const val DISCOVERY_SHARE = 0.3

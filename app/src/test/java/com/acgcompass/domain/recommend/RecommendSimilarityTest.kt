@@ -1,5 +1,6 @@
 package com.acgcompass.domain.recommend
 
+import com.acgcompass.domain.usecase.TasteTagTaxonomy
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
@@ -30,8 +31,22 @@ class RecommendSimilarityTest : StringSpec({
             listOf("2023年10月", "TV", "奇幻", "冒险", "治愈", "漫画改", "奇幻"),
         )
         fp shouldBe setOf("奇幻", "冒险", "治愈")
-        RecommendSimilarity.genreFingerprint((1..20).map { "题材$it" }).size shouldBe
-            RecommendSimilarity.MAX_SIMILARITY_TAGS
+        val genres = TasteTagTaxonomy.GENRE_TAGS.take(20)
+        RecommendSimilarity.genreFingerprint(genres).size shouldBe RecommendSimilarity.MAX_SIMILARITY_TAGS
+        // 按原来的先后取前几个（Bangumi 标签按标注人数排）。
+        val expected = genres.take(RecommendSimilarity.MAX_SIMILARITY_TAGS).toSet()
+        RecommendSimilarity.genreFingerprint(genres) shouldBe expected
+    }
+
+    "题材指纹只留题材：人名、声优、梗、厂商都不算" {
+        val fp = RecommendSimilarity.genreFingerprint(
+            listOf("中二病", "嘟嘟噜", "牧瀬紅莉栖", "科幻", "空想科学", "花泽香菜", "nitro+", "宫野真守", "穿越", "悬疑", "中二", "恋爱"),
+        )
+        fp shouldBe setOf("科幻", "穿越", "悬疑", "中二", "恋爱")
+        // 一个题材标签都没有：指纹为空，和任何作品都算不相似。
+        val none = RecommendSimilarity.genreFingerprint(listOf("花泽香菜", "神谷浩史", "a-1pictures"))
+        none shouldBe emptySet()
+        RecommendSimilarity.jaccard(none, fp) shouldBe 0.0
     }
 
     "Jaccard：空集不算相似" {
