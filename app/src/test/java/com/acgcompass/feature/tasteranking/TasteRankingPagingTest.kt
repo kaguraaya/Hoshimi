@@ -52,4 +52,27 @@ class TasteRankingPagingTest : StringSpec({
         TasteRanking(listOf(item(1), item(2, rated = true)), 10, 0, unratedCount = 1).hasMore shouldBe false
         TasteRanking(listOf(item(1), item(2, rated = true)), 10, 0, unratedCount = 2).hasMore shouldBe true
     }
+
+    "匹配度相同时按题材错开，往下滑时前面的顺序不变" {
+        fun genreItem(id: String, score: Int, genre: String) = item(id.hashCode() and 0xffff).copy(
+            subjectId = id,
+            title = "作品$id",
+            score = score,
+            genres = setOf(genre),
+        )
+        val ranking = TasteRanking(
+            listOf(
+                genreItem("a", 90, "异世界"),
+                genreItem("b", 90, "异世界"),
+                genreItem("c", 90, "日常"),
+                genreItem("d", 80, "日常"),
+            ),
+            4,
+            0,
+            0,
+        )
+        val first = TasteRankingUiState(loading = false, ranking = ranking, visibleLimit = 2)
+        first.visible.map { it.subjectId } shouldBe listOf("a", "c")
+        first.copy(visibleLimit = 4).visible.map { it.subjectId } shouldBe listOf("a", "c", "b", "d")
+    }
 })

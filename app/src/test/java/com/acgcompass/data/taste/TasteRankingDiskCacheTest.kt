@@ -69,4 +69,36 @@ class TasteRankingDiskCacheTest {
         assertNull(cache.readExact("gate3", "abc", 2261))
         assertNull(cache.readExact("legacy1", "abc", 2260))
     }
+
+    @Test
+    fun genresSurviveTheRoundTrip() {
+        val ranking = TasteRanking(
+            items = listOf(
+                TasteRankItem(
+                    "1", "作品", null, 2024, WorkFormat.TV, true, 88, 8.1, null, null,
+                    genres = setOf("科幻", "悬疑"),
+                ),
+            ),
+            poolSize = 10,
+            computedAt = 3L,
+        )
+        cache.write(ranking, "gate4", inputsKey = "k", featureCount = 10)
+
+        assertEquals(setOf("科幻", "悬疑"), cache.readExact("gate4", "k", 10)?.items?.single()?.genres)
+    }
+
+    @Test
+    fun oldFormatWithoutGenresIsOnlyShownFirst() {
+        // 上一版写的文件：行里没有题材指纹，也没有 format 字段。
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        java.io.File(context.filesDir, "taste-ranking.json").writeText(
+            """{"items":[{"subjectId":"1","title":"作品","format":"TV","score":88}],"poolSize":10,""" +
+                """"computedAt":3,"unratedCount":10,"modelVersion":"gate5","inputsKey":"k","featureCount":10}""",
+        )
+
+        // 可以先显示，
+        assertEquals("1", cache.read("gate5")?.items?.single()?.subjectId)
+        // 但不能当最新结果直接用：要重新排一次，补上题材指纹。
+        assertNull(cache.readExact("gate5", "k", 10))
+    }
 }

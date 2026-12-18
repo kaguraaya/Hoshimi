@@ -13,12 +13,13 @@ object RecommendSimilarity {
     const val MAX_SIMILARITY_TAGS: Int = 8
 
     /**
-     * 作品的「题材指纹」：清洗后去掉年份 / 媒介格式 / 厂商等元数据标签，取前 [MAX_SIMILARITY_TAGS] 个。
-     * 只用于衡量两部作品题材是否雷同，不参与口味打分。
+     * 作品的「题材指纹」：只留题材白名单里的标签（[TasteTagTaxonomy.isSelectableGenre]），取前 [MAX_SIMILARITY_TAGS] 个。
+     * Bangumi 上人名、声优、梗、厂商的标注人数常常排在题材前面，不过滤的话「同一个声优」会被当成「题材雷同」。
+     * 只用于衡量两部作品题材是否雷同，不参与口味打分；没有任何题材标签时为空，按「不相似」处理。
      */
     fun genreFingerprint(rawTags: List<String>): Set<String> = rawTags.asSequence()
         .map { TagNoise.clean(it).lowercase() }
-        .filter { it.isNotEmpty() && !TasteTagTaxonomy.isMeta(it) && !TasteTagTaxonomy.isStudio(it) }
+        .filter { it.isNotEmpty() && TasteTagTaxonomy.isSelectableGenre(it) }
         .distinct()
         .take(MAX_SIMILARITY_TAGS)
         .toSet()

@@ -37,7 +37,8 @@ class TasteRankingDiskCache @Inject constructor(
         file.takeIf { it.exists() }?.readText()
             ?.let { json.decodeFromString(StoredRanking.serializer(), it) }
             ?.takeIf {
-                it.modelVersion == modelVersion && it.inputsKey == inputsKey && it.featureCount == featureCount
+                it.format == FORMAT && it.modelVersion == modelVersion && it.inputsKey == inputsKey &&
+                    it.featureCount == featureCount
             }
             ?.toDomain()
     }.getOrNull()
@@ -49,7 +50,7 @@ class TasteRankingDiskCache @Inject constructor(
             val stored = StoredRanking.of(
                 ranking,
                 modelVersion,
-            ).copy(inputsKey = inputsKey.orEmpty(), featureCount = featureCount)
+            ).copy(inputsKey = inputsKey.orEmpty(), featureCount = featureCount, format = FORMAT)
             temp.writeText(json.encodeToString(StoredRanking.serializer(), stored))
             temp.renameTo(file)
         }
@@ -57,6 +58,9 @@ class TasteRankingDiskCache @Inject constructor(
 
     private companion object {
         const val FILE_NAME = "taste-ranking.json"
+
+        /** 2：每行带题材指纹。 */
+        const val FORMAT = 2
     }
 }
 
@@ -71,6 +75,8 @@ private data class StoredRanking(
     val inputsKey: String = "",
     /** 当时作品库（有资料的动画）的部数。 */
     val featureCount: Int = -1,
+    /** 文件格式；旧格式的行没有题材指纹，只能先显示，不能当最新结果直接用。 */
+    val format: Int = 1,
 ) {
     fun toDomain() = TasteRanking(items.map { it.toDomain() }, poolSize, computedAt, unratedCount)
 
@@ -95,6 +101,7 @@ private data class StoredItem(
     val myRating: Int? = null,
     val predictedText: String? = null,
     val scorePending: Boolean = false,
+    val genres: List<String> = emptyList(),
 ) {
     fun toDomain() = TasteRankItem(
         subjectId = subjectId,
@@ -110,12 +117,14 @@ private data class StoredItem(
         myRating = myRating,
         predictedText = predictedText,
         scorePending = scorePending,
+        genres = genres.toSet(),
     )
 
     companion object {
         fun of(i: TasteRankItem) = StoredItem(
             i.subjectId, i.title, i.coverUrl, i.year, i.format.name, i.finished, i.score,
             i.predictedRating, i.reason, i.ownership?.name, i.myRating, i.predictedText, i.scorePending,
+            i.genres.toList(),
         )
     }
 }
