@@ -58,6 +58,8 @@ data class TasteRankItem(
     val predictedText: String? = null,
     /** 已评分作品的回测还没算完（或刚评分）：[score] 只用来排序，界面显示「回测中」。 */
     val scorePending: Boolean = false,
+    /** 题材指纹（`RecommendSimilarity.genreFingerprint`），近分调序时比较题材像不像用；不显示。 */
+    val genres: Set<String> = emptySet(),
 )
 
 /** 一次排行的结果：[poolSize] 部动画参与排序，其中 [unratedCount] 部没评过分。 */

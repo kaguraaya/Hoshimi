@@ -4,6 +4,7 @@ import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.local.dao.BacklogDao
 import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.dao.WorkDao
+import com.acgcompass.domain.recommend.RecommendSimilarity
 import com.acgcompass.domain.taste.LocalRankedWork
 import com.acgcompass.domain.taste.LocalRanking
 import com.acgcompass.domain.taste.RankOwnership
@@ -72,6 +73,7 @@ internal class TasteRankRows(
                 else -> null
             },
             myRating = ranked.myRating,
+            genres = RecommendSimilarity.genreFingerprint(f.tagCounts.sortedByDescending { it.count }.map { it.name }),
         )
     }
 

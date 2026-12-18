@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.domain.taste.LocalPoolStatus
+import com.acgcompass.domain.taste.NearScoreSpread
 import com.acgcompass.domain.taste.PoolExpansion
 import com.acgcompass.domain.taste.TasteRankItem
 import com.acgcompass.domain.taste.TasteRanking
@@ -73,10 +74,8 @@ data class TasteRankingUiState(
     /** 正在往下多排一批。 */
     val loadingMore: Boolean = false,
 ) {
-    /** 按筛选条件留下的全部作品；同一系列只留排得最靠前的一部。 */
-    private val filtered: List<TasteRankItem> by lazy {
-        ranking?.items.orEmpty().filter(filter::accepts).foldFranchises()
-    }
+    /** 按筛选条件留下的全部作品；同一系列只留排得最靠前的一部；匹配度差 1 分以内的作品之间按题材错开（[NearScoreSpread]）。 */
+    private val filtered: List<TasteRankItem> by lazy { FilteredRanking.of(ranking?.items.orEmpty(), filter) }
 
     /** 现在显示的部分。 */
     val visible: List<TasteRankItem> get() = filtered.take(visibleLimit)
@@ -96,6 +95,23 @@ data class TasteRankingUiState(
 
         /** 「扩充作品库」一次取 Bangumi 排行前多少部。 */
         const val EXPAND_TARGET = 1000
+    }
+}
+
+/** 同一份排行、同一组筛选只排一次：界面状态每次更新都是新对象，排行和筛选都没变时直接用上次排好的。 */
+private object FilteredRanking {
+    private var items: List<TasteRankItem>? = null
+    private var filter: TasteRankingFilter? = null
+    private var result: List<TasteRankItem> = emptyList()
+
+    @Synchronized
+    fun of(items: List<TasteRankItem>, filter: TasteRankingFilter): List<TasteRankItem> {
+        if (items !== this.items || filter != this.filter) {
+            result = NearScoreSpread.spread(items.filter(filter::accepts).foldFranchises())
+            this.items = items
+            this.filter = filter
+        }
+        return result
     }
 }
 
