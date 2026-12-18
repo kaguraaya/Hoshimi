@@ -9,6 +9,7 @@ import com.acgcompass.data.credential.CredentialStatus
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SecretBundle
 import com.acgcompass.data.credential.SourceId
+import com.acgcompass.data.credential.WebLoginSession
 import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.SettingsState
@@ -56,6 +57,7 @@ class SettingsViewModel @Inject constructor(
     private val connectionTester: ConnectionTester,
     private val backupRepository: BackupRepository,
     private val branchPreview: TasteBranchPreview,
+    private val webLoginSession: WebLoginSession,
 ) : ViewModel() {
 
     /** 纯 UI 可编辑状态（草稿/展开/临时显示/测试态），不持久化。 */
@@ -275,6 +277,8 @@ class SettingsViewModel @Inject constructor(
             if (source == SourceId.BANGUMI) {
                 // 写空串会被忽略，要显式清掉；否则下次登录别的账号时同步会沿用旧用户名。
                 settingsDataStore.clearBangumiUsername()
+                // 登录页还留着网站的登录状态，不清的话下次点「登录」会直接以这个账号授权。
+                webLoginSession.clear()
             }
             mutateEdit(source) {
                 it.copy(drafts = emptyMap(), revealed = emptySet(), test = ConnectionTestState())
