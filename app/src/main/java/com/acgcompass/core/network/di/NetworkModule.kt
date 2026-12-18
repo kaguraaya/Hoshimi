@@ -10,6 +10,7 @@ import com.acgcompass.core.network.RetrofitFactory
 import com.acgcompass.core.network.graphql.GraphQlClient
 import com.acgcompass.core.network.interceptor.AuthInterceptor
 import com.acgcompass.core.network.interceptor.RateLimitInterceptor
+import com.acgcompass.core.network.interceptor.SignedInNoStoreInterceptor
 import com.acgcompass.core.network.interceptor.SourceAuths
 import com.acgcompass.core.network.interceptor.TimeoutInterceptor
 import com.acgcompass.core.network.interceptor.UserAgentInterceptor
@@ -55,13 +56,15 @@ object NetworkModule {
         networkActivityRecorder: NetworkActivityRecorder,
     ): OkHttpClient = HttpClientFactory.build(
         timeouts = HttpTimeouts.REST,
-        // 顺序：UserAgent → Auth → BangumiBaseUrl → Timeout → 网络活动记录；限流放在网络层（HTTP 缓存之后），
+        // 顺序：UserAgent → Auth → BangumiBaseUrl → 个人请求不缓存 → Timeout → 网络活动记录；
+        // 限流放在网络层（HTTP 缓存之后），
         // 命中本地缓存的响应不占各数据源的请求额度，也不用排队。记录放在应用层最后：这时地址已按设置改写，
         // 记下的是实际访问的域名；它之后才是 HTTP 缓存，所以能区分缓存命中和真正的网络请求。
         interceptors = listOf(
             userAgentInterceptor,
             authInterceptor,
             bangumiBaseUrlInterceptor,
+            SignedInNoStoreInterceptor(),
             timeoutInterceptor,
             NetworkActivityInterceptor(networkActivityRecorder),
         ),
