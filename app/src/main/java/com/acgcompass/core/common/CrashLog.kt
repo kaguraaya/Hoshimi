@@ -1,5 +1,6 @@
 package com.acgcompass.core.common
 
+import com.acgcompass.core.common.logging.LogRedactor
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -10,6 +11,8 @@ import java.util.Locale
  * 只写在应用私有目录里，不上传；后台任务页可以查看、复制，用来排查偶发、难复现的闪退。
  *
  * 写入是同步的普通文件读写（闪退时进程马上要结束，不能交给协程）；任何读写失败都静默忽略，记录本身绝不能再引发异常。
+ * 写入前先脱敏（[scrub]）：令牌、密钥形态的值打码，网址只留到域名。异常消息里偶尔会带上请求地址（含用户名）
+ * 或响应片段，这些不该原样留在文件里、更不该经「复制全部」进剪贴板。
  * 没有调用 [init] 时（例如单元测试）所有操作都不做事。
  */
 object CrashLog {
@@ -25,8 +28,8 @@ object CrashLog {
     fun record(kind: String, summary: String, detail: String = "", at: Long = System.currentTimeMillis()) {
         val target = file ?: return
         runCatchingCancellable {
-            val entry =
-                Entry(header(at, kind), summary, detail.lines().filter { it.isNotBlank() }.take(MAX_DETAIL_LINES))
+            val lines = detail.lines().filter { it.isNotBlank() }.take(MAX_DETAIL_LINES).map(::scrub)
+            val entry = Entry(header(at, kind), scrub(summary), lines)
             val kept = (parse(target.takeIf { it.exists() }?.readText().orEmpty()) + entry).takeLast(MAX_ENTRIES)
             target.parentFile?.mkdirs()
             target.writeText(kept.joinToString("") { it.render() })
@@ -69,6 +72,14 @@ object CrashLog {
         val lines = block.lines().filter { it.isNotEmpty() }
         Entry(lines.first(), lines.getOrElse(1) { "" }, lines.drop(2))
     }
+
+    /** 脱敏：先打码令牌、密钥，再把网址截到域名（路径和参数里可能有用户名、令牌）。 */
+    internal fun scrub(text: String): String = urlRegex.replace(LogRedactor.redact(text)) { m ->
+        val host = m.groupValues[1]
+        if (m.groupValues[2].isEmpty()) host else "$host/…"
+    }
+
+    private val urlRegex = Regex("""(?i)\b(https?://[^/\s?#"'<>]+)([/?#][^\s"'<>]*)?""")
 
     private fun header(at: Long, kind: String): String =
         "${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(at))} · $kind"
