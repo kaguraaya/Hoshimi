@@ -129,3 +129,10 @@ internal fun isNonIncreasing(previous: Long, times: List<Long>): Boolean {
     }
     return true
 }
+
+/**
+ * 上次同步的进度能不能拿来做增量拉取。本机一条收藏都没有时（从系统备份恢复、删库重来）不能用：
+ * 增量只拉上次之后改过的条目，更早的收藏要等下一次完整拉取才回来。
+ */
+internal fun usableSyncMark(mark: BangumiSyncMark?, localCollections: Int): BangumiSyncMark? =
+    mark?.takeIf { localCollections > 0 }

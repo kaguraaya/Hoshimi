@@ -45,7 +45,8 @@ data class OnboardingUiState(
                 ),
                 OnboardingHighlight(
                     title = "数据存在这台设备上",
-                    description = "收藏、评分和口味画像只存在本机，不上传云端。可以在「我的 → 备份与导出」里导出备份。",
+                    description = "收藏、评分和口味画像存在本机，不进手机的云备份；登录 Bangumi 后和你的账号同步。" +
+                        "可以在「我的 → 备份与导出」里导出备份。",
                     icon = OnboardingIcon.DEVICE,
                 ),
                 OnboardingHighlight(
