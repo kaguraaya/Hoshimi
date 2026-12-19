@@ -18,6 +18,7 @@ import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.local.dao.RatingBackfillDao
 import com.acgcompass.data.tasks.TaskRunRecorder
 import com.acgcompass.data.tasks.recordingStop
+import com.acgcompass.data.tasks.stopReasonCompat
 import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.stopReasonText
 import com.acgcompass.domain.repository.WorkRepository
@@ -133,7 +134,7 @@ class RatingBackfillWorker @AssistedInject constructor(
     }
 
     private fun pausedSummary(progress: RatingBackfillRunner.Progress): String =
-        "查完 ${progress.done} 部后被系统暂停（${stopReasonText(stopReason)}），剩下的会自动接着查"
+        "查完 ${progress.done} 部后被系统暂停（${stopReasonText(stopReasonCompat)}），剩下的会自动接着查"
 
     private fun interruptedReason(progress: RatingBackfillRunner.Progress, error: CancellationException): String =
         "运行中被内部取消（${error.javaClass.simpleName}），已处理 ${progress.done} 部，剩下的下次继续"

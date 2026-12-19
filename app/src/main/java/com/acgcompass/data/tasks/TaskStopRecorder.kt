@@ -1,5 +1,6 @@
 package com.acgcompass.data.tasks
 
+import android.annotation.SuppressLint
 import androidx.work.ListenableWorker
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.data.local.dao.TaskStopDao
@@ -38,7 +39,14 @@ suspend fun <T> ListenableWorker.recordingStop(
     recorder: TaskStopRecorder,
     worker: BackgroundWorker,
     block: suspend () -> T,
-): T = recordStopOnCancel(recorder, worker, isStopped = { isStopped }, reason = { stopReason }, block = block)
+): T = recordStopOnCancel(recorder, worker, isStopped = { isStopped }, reason = { stopReasonCompat }, block = block)
+
+/**
+ * WorkManager 给的停止原因。库里把 `getStopReason` 标成 API 31 起可用，是因为系统只在 Android 12 起提供停止原因；
+ * 这个方法本身只是读一个字段，在更低的版本上调用不会出错，那时拿到的是 WorkManager 自己判断的原因（如约束不满足）或「未知」。
+ */
+@get:SuppressLint("NewApi")
+val ListenableWorker.stopReasonCompat: Int get() = stopReason
 
 internal suspend fun <T> recordStopOnCancel(
     recorder: TaskStopRecorder,
