@@ -93,6 +93,28 @@ private class LoginAttempts {
     }
 }
 
+/** 排在浏览器上、还没执行的定时检查。离开页面时全部撤掉，不让它们在最长 30 秒里还拉着这个浏览器。 */
+private class ScheduledChecks {
+    private val pending = mutableListOf<Pair<WebView, Runnable>>()
+
+    val size: Int get() = pending.size
+
+    fun post(view: WebView, delayMillis: Long, block: () -> Unit) {
+        lateinit var task: Runnable
+        task = Runnable {
+            pending.remove(view to task)
+            block()
+        }
+        pending += view to task
+        view.postDelayed(task, delayMillis)
+    }
+
+    fun cancelAll() {
+        pending.forEach { (view, task) -> view.removeCallbacks(task) }
+        pending.clear()
+    }
+}
+
 /**
  * 登录页的 WebViewClient：拦截回跳地址、挡住登录以外的页面；每个请求只记录不拦截。
  * 主页面打不开（连接失败、超时、5xx，或者 30 秒内什么都没显示出来）时按 [LoginLoadPolicy] 自动重试一次，
@@ -107,6 +129,7 @@ internal class OAuthLoginPageClient(
     private val policy: LoginLoadPolicy = LoginLoadPolicy(),
 ) : WebViewClient() {
     private val attempts = LoginAttempts()
+    private val checks = ScheduledChecks()
 
     /** 打开授权入口（第一次进入，或用户点了「重试」）。 */
     fun open(view: WebView, byUser: Boolean = false) {
@@ -118,20 +141,27 @@ internal class OAuthLoginPageClient(
         startAttempt(view)
     }
 
-    fun dispose() = attempts.dispose()
+    /** 离开登录页：之前排好的定时检查全部作废，并从浏览器上撤掉。 */
+    fun dispose() {
+        attempts.dispose()
+        checks.cancelAll()
+    }
+
+    /** 当前还排着的定时检查数。 */
+    internal val pendingChecks: Int get() = checks.size
 
     private fun startAttempt(view: WebView) {
         if (!attempts.active) return
         val attempt = attempts.begin()
         view.loadUrl(authorizeUrl)
         // 过一会儿还什么都没显示出来，先告诉用户可以等、刷新或换网络，不用干等到超时。
-        view.postDelayed({ if (attempts.stillWaiting(attempt)) onSlow(true) }, SLOW_HINT_MILLIS)
-        view.postDelayed({
+        checks.post(view, SLOW_HINT_MILLIS) { if (attempts.stillWaiting(attempt)) onSlow(true) }
+        checks.post(view, WATCHDOG_SECONDS * MILLIS_PER_SECOND) {
             if (attempts.stillWaiting(attempt)) {
                 view.stopLoading()
                 handleFailure(view, authorizeUrl, NetworkOutcome.TIMEOUT, "超过 $WATCHDOG_SECONDS 秒没有打开", null)
             }
-        }, WATCHDOG_SECONDS * MILLIS_PER_SECOND)
+        }
     }
 
     private fun handleFailure(view: WebView, url: String, outcome: NetworkOutcome, reason: String, httpCode: Int?) {
@@ -142,7 +172,7 @@ internal class OAuthLoginPageClient(
             LoginLoadDecision.RETRY -> {
                 onNotice("第一次没连上登录服务，正在自动重试…")
                 val attempt = attempts.invalidate()
-                view.postDelayed({ if (attempts.isCurrent(attempt)) startAttempt(view) }, RETRY_DELAY_MS)
+                checks.post(view, RETRY_DELAY_MS) { if (attempts.isCurrent(attempt)) startAttempt(view) }
             }
             LoginLoadDecision.SHOW_ERROR -> {
                 onNotice(null)

@@ -13,8 +13,9 @@ on:
         required: false
         default: ''
 
-permissions:
-  contents: write
+# 默认不给令牌任何权限，只在发布的 job 里打开写 Release 所需的 contents: write。
+# 第三方 Action 都固定到提交（后面注释是对应版本），升级时两处一起改。
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -26,13 +27,17 @@ jobs:
     if: github.repository == 'kaguraaya/Hoshimi'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     env:
       EXPECTED_CERT_SHA256: 7e3f8d6c1d3604bd420c748a1f749b54a0603c7443586746557430435101e441
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.inputs.ref || github.sha }}
           fetch-depth: 0
+          # 不把令牌留在 .git/config 里；后面查标签是匿名读公开仓库，发布用的是单独传入的 GH_TOKEN。
+          persist-credentials: false
 
       - name: Read version
         id: version
@@ -53,14 +58,14 @@ jobs:
 
       - name: Set up JDK 21
         if: steps.version.outputs.publish != 'skip'
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Gradle
         if: steps.version.outputs.publish != 'skip'
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
 

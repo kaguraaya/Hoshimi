@@ -136,6 +136,7 @@ public abstract class GenerateThirdPartyNoticesTask extends DefaultTask {
             case "dev.drewhamilton.poko" -> apache("Poko", "https://github.com/drewhamilton/Poko");
             case "io.github.reactivecircus.cache4k" -> apache("cache4k", "https://github.com/reactivecircus/cache4k");
             case "javax.inject" -> apache("javax.inject", "https://github.com/javax-inject/javax-inject");
+            case "org.jspecify" -> apache("JSpecify", "https://jspecify.dev/");
             case "jakarta.inject" -> new RuntimeLicenseFamily(
                     "Jakarta Dependency Injection",
                     "Eclipse Public License 2.0",

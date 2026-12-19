@@ -116,6 +116,7 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 ./gradlew :app:compileDebugKotlin       # 只编译，最快
 ./gradlew :app:testDebugUnitTest        # 单元测试（含 Robolectric 界面走查与截图测试）
 ./gradlew :app:ktlintCheck :app:detekt  # 代码风格与静态检查
+./gradlew :app:lintDebug                # Android Lint（报告在 app/build/reports/）
 ```
 
 - Windows 用 `.\gradlew.bat`；工程路径含非 ASCII 字符时，`gradle.properties` 里要保留 `android.overridePathCheck=true`。
@@ -194,9 +195,10 @@ app/src/main/java/com/acgcompass/
 
 - 提交说明使用 [Conventional Commits](https://www.conventionalcommits.org/)，例如 `fix(画像): ...`、`feat(口味): ...`。
 - 每个版本同时修改 `app/build.gradle.kts` 的 `versionName` / `versionCode`，并在 `CHANGELOG.md` 顶部写 `## x.y.z - YYYY-MM-DD` 段落。
-- 提交前运行 `./gradlew :app:testDebugUnitTest :app:ktlintCheck :app:detekt`；每次推送（任何分支）和每个 PR 都会由 GitHub Actions（`.github/workflows/android-ci.yml`）自动跑同样的检查。
+- 提交前运行 `./gradlew :app:testDebugUnitTest :app:ktlintCheck :app:detekt :app:lintDebug`；每次推送（任何分支）和每个 PR 都会由 GitHub Actions（`.github/workflows/android-ci.yml`）自动跑同样的检查。
   - ktlint：行宽 120，import 按字母序；
-  - detekt：方法长度 60 行、复杂度 15，基线在 `app/config/detekt-baseline.xml`。
+  - detekt：方法长度 60 行、复杂度 15，基线在 `app/config/detekt-baseline.xml`；
+  - Android Lint：不能有错误（比如调用了 minSdk 上没有的接口），警告不拦。
 - 单元测试方法名使用 ASCII。
 - 界面遵循 [docs/design-system.md](docs/design-system.md)；各页面的间距互相独立，改一个页面不要影响其它页面。
 - 网络请求遵守 [docs/rate-limits.md](docs/rate-limits.md) 中的限流；后台请求使用 `RequestPriority.BACKGROUND`，给前台让路。

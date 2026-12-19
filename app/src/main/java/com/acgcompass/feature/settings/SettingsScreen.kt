@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -215,12 +216,17 @@ fun SettingsSourceScreen(
             }
         },
         snackbarHost = { com.acgcompass.core.designsystem.AcgSnackbarHost(snackbarHostState) },
-    ) { _ ->
+    ) { innerPadding ->
         StateScaffold(
             state = state,
             onOpenDoc = actions.onOpenDoc,
         ) { data ->
-            SettingsSourceDetail(sourceKey = sourceKey, data = data, actions = actions)
+            SettingsSourceDetail(
+                sourceKey = sourceKey,
+                data = data,
+                actions = actions,
+                topPadding = ScreenContentPadding.top(innerPadding),
+            )
         }
     }
 }
@@ -484,13 +490,18 @@ fun SettingsScreenContent(
             )
         },
         snackbarHost = { com.acgcompass.core.designsystem.AcgSnackbarHost(snackbarHostState) },
-    ) { _ ->
+    ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             StateScaffold(
                 state = state,
                 onOpenDoc = actions.onOpenDoc,
             ) { data ->
-                SettingsList(data = data, actions = actions, onOpenSource = onOpenSource)
+                SettingsList(
+                    data = data,
+                    actions = actions,
+                    onOpenSource = onOpenSource,
+                    topPadding = ScreenContentPadding.top(innerPadding),
+                )
             }
         }
     }
@@ -505,15 +516,16 @@ internal fun SettingsList(
     data: SettingsUiState,
     actions: SettingsActions,
     onOpenSource: (String) -> Unit,
+    topPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        // 列表铺到顶栏下面：顶部让出顶栏，底部留出手势条空间。
+        // 列表铺到顶栏下面：顶部按顶栏实际高度让出（[topPadding]），底部留出手势条空间。
         contentPadding = PaddingValues(
             start = ScreenContentPadding.Horizontal,
             end = ScreenContentPadding.Horizontal,
-            top = ScreenContentPadding.Top,
+            top = topPadding,
             bottom = ScreenContentPadding.Bottom,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -704,6 +716,7 @@ internal fun SettingsSourceDetail(
     sourceKey: String,
     data: SettingsUiState,
     actions: SettingsActions,
+    topPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -711,7 +724,7 @@ internal fun SettingsSourceDetail(
         contentPadding = PaddingValues(
             start = ScreenContentPadding.Horizontal,
             end = ScreenContentPadding.Horizontal,
-            top = ScreenContentPadding.Top,
+            top = topPadding,
             bottom = ScreenContentPadding.Bottom,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),

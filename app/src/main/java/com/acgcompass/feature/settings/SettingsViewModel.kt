@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.core.ui.UiState
+import com.acgcompass.data.backup.SizeLimitedInputStream
 import com.acgcompass.data.credential.CredentialStatus
 import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SecretBundle
 import com.acgcompass.data.credential.SourceId
+import com.acgcompass.data.credential.WebLoginSession
 import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
 import com.acgcompass.data.datastore.SettingsState
@@ -56,6 +58,7 @@ class SettingsViewModel @Inject constructor(
     private val connectionTester: ConnectionTester,
     private val backupRepository: BackupRepository,
     private val branchPreview: TasteBranchPreview,
+    private val webLoginSession: WebLoginSession,
 ) : ViewModel() {
 
     /** 纯 UI 可编辑状态（草稿/展开/临时显示/测试态），不持久化。 */
@@ -100,12 +103,21 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** 导入备份 JSON（合并不覆盖，冲突回报）。结果以提示展示，不静默覆盖。 */
+    /** 导入备份 JSON（合并不覆盖，冲突回报）。结果以提示展示，不静默覆盖。超过 [MAX_IMPORT_BYTES] 的文件不读完。 */
     fun importBackup(open: () -> java.io.InputStream?) {
         viewModelScope.launch {
+            var limited: SizeLimitedInputStream? = null
             val result = runCatchingCancellable {
-                withContext(Dispatchers.IO) { open()?.buffered()?.use { backupRepository.importBackupFrom(it) } }
+                withContext(Dispatchers.IO) {
+                    open()?.let { SizeLimitedInputStream(it, MAX_IMPORT_BYTES) }?.also { limited = it }
+                        ?.buffered()?.use { backupRepository.importBackupFrom(it) }
+                }
             }.getOrNull()
+            if (limited?.exceeded == true) {
+                _dataOpMessage.value =
+                    "导入失败：文件超过 ${MAX_IMPORT_BYTES / BYTES_PER_MB} MB，不像 Hoshimi 导出的备份，请确认选的文件"
+                return@launch
+            }
             when (result) {
                 is AppResult.Success -> {
                     val rep = result.data
@@ -275,6 +287,8 @@ class SettingsViewModel @Inject constructor(
             if (source == SourceId.BANGUMI) {
                 // 写空串会被忽略，要显式清掉；否则下次登录别的账号时同步会沿用旧用户名。
                 settingsDataStore.clearBangumiUsername()
+                // 登录页还留着网站的登录状态，不清的话下次点「登录」会直接以这个账号授权。
+                webLoginSession.clear()
             }
             mutateEdit(source) {
                 it.copy(drafts = emptyMap(), revealed = emptySet(), test = ConnectionTestState())
@@ -485,11 +499,14 @@ class SettingsViewModel @Inject constructor(
         localUi.update { it.copy(bangumiCustomDraft = draft) }
     }
 
-    /** 保存自定义 Bangumi API 地址（格式校验 + 归一化由 DataStore 处理）。 */
+    /**
+     * 保存自定义 Bangumi API 地址（归一化由 DataStore 处理）。只收 `https://`：
+     * 系统本来就会拦下明文请求，`http://` 地址保存了也连不上，而且登录凭据不该走明文。
+     */
     fun onSaveBangumiCustomUrl() {
         val draft = localUi.value.bangumiCustomDraft.trim()
-        if (!draft.startsWith("http://") && !draft.startsWith("https://")) {
-            _dataOpMessage.value = "API 地址格式错误：必须以 http:// 或 https:// 开头"
+        customUrlProblem(draft)?.let {
+            _dataOpMessage.value = it
             return
         }
         viewModelScope.launch {
@@ -965,3 +982,15 @@ private object SourceDescriptors {
         ),
     )
 }
+
+/** 自定义 API 地址的问题说明；没问题时为 null。 */
+internal fun customUrlProblem(draft: String): String? = when {
+    draft.startsWith("https://", ignoreCase = true) && draft.length > "https://".length -> null
+    draft.startsWith("http://", ignoreCase = true) ->
+        "这个地址没有加密（http://），系统会拦下这类请求，登录凭据也不能这样发送。请改用 https:// 开头的地址"
+    else -> "API 地址格式不对：要以 https:// 开头"
+}
+
+/** 导入备份的大小上限。正常的备份远小于这个数；超过的多半是选错了文件，整个读进内存还可能拖垮应用。 */
+internal const val MAX_IMPORT_BYTES = 100L * 1024 * 1024
+private const val BYTES_PER_MB = 1024L * 1024

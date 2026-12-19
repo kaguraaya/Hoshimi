@@ -3,9 +3,13 @@
   Legacy backup rules (Android 11 / API 30 and below).
   : plaintext (and even encrypted) credentials must NEVER be written to default backups.
   The encrypted credential SharedPreferences file is excluded so it is never captured by Auto Backup.
+  The login page's web data (cookies and web storage of the website session) is excluded as well.
 -->
 <full-backup-content>
     <exclude
         domain="sharedpref"
         path="acg_compass_credentials.xml" />
+    <exclude
+        domain="root"
+        path="app_webview/" />
 </full-backup-content>

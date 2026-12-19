@@ -134,7 +134,7 @@ fun CacheManagementScreen(
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
             title = { Text("确认清除本地数据") },
-            text = { Text("此操作不可撤销，所有本地记录和登录状态都会被删除。") },
+            text = { Text("此操作不可撤销，所有本地记录和登录状态都会被删除。删完应用会自动重新打开。") },
             confirmButton = {
                 Button(
                     onClick = {

@@ -1,7 +1,6 @@
 package com.acgcompass.data.backup
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.DispatcherProvider
@@ -16,7 +15,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.system.exitProcess
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -147,11 +145,4 @@ class DataSafety @Inject constructor(
     private companion object {
         const val RESTORE_FLAG = "restore-auto-backup"
     }
-}
-
-/** 重新启动应用（结束当前进程）。 */
-private fun restartApp(context: Context) {
-    val component = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component ?: return
-    context.startActivity(Intent.makeRestartActivityTask(component))
-    exitProcess(0)
 }
