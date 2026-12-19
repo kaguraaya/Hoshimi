@@ -151,11 +151,11 @@ fun MineScreen(
             ) { ui ->
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    // 列表铺到顶栏下面：顶部让出顶栏，底部让出悬浮底栏。
+                    // 列表铺到顶栏下面：顶部按顶栏实际高度让出，底部让出悬浮底栏。
                     contentPadding = PaddingValues(
                         start = ScreenContentPadding.Horizontal,
                         end = ScreenContentPadding.Horizontal,
-                        top = ScreenContentPadding.Top,
+                        top = ScreenContentPadding.top(innerPadding),
                         bottom = ScreenContentPadding.Bottom,
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
