@@ -3,16 +3,23 @@
   Data extraction rules (Android 12 / API 31 and above) for cloud backup and device-to-device transfer.
   : plaintext (and encrypted) credentials must NEVER leave the device via default backups.
   The encrypted credential SharedPreferences file is excluded from both cloud backup and transfer.
+  The login page's web data (cookies and web storage of the website session) is excluded as well.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude
             domain="sharedpref"
             path="acg_compass_credentials.xml" />
+        <exclude
+            domain="root"
+            path="app_webview/" />
     </cloud-backup>
     <device-transfer>
         <exclude
             domain="sharedpref"
             path="acg_compass_credentials.xml" />
+        <exclude
+            domain="root"
+            path="app_webview/" />
     </device-transfer>
 </data-extraction-rules>
