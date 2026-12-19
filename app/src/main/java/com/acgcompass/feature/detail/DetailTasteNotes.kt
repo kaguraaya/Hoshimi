@@ -42,8 +42,14 @@ private const val GAP_FACTOR = 0.2
  * 匹配度和预计评分明显不一致时的说明：口味很对但预计分偏低，或口味不太对但预计分偏高。
  * 只列模型里真实存在的依据（社区评分、评分模型里影响最大的部分、是不是你常看的那类），说清两边依据矛盾、把握不大；
  * 不编造「你喜欢设定但嫌剧情差」这类原因。两者一致时为空。
+ * [pointToChances]：说明显示在预计评分块下面时为 `true`，才提示去看「可能打几分」；已评分作品没有那一块。
  */
-internal fun disagreementNote(match: Int, p: RatingPrediction, circleZ: Double?): String {
+internal fun disagreementNote(
+    match: Int,
+    p: RatingPrediction,
+    circleZ: Double?,
+    pointToChances: Boolean = false,
+): String {
     val self = p.relativeToSelf
     return when {
         match >= GAP_HIGH_MATCH && self <= -GAP_SELF -> buildString {
@@ -56,7 +62,8 @@ internal fun disagreementNote(match: Int, p: RatingPrediction, circleZ: Double?)
             p.factors.filter { it.delta <= -GAP_FACTOR }.take(2).takeIf { it.isNotEmpty() }?.let { fs ->
                 append("评分模型里拉低它的：${fs.joinToString("、") { "${it.label} ${"%+.1f".format(it.delta)}" }}。")
             }
-            append("两边的依据互相矛盾，这部的结果把握不大，可以看下方「可能打几分」。")
+            append("两边的依据互相矛盾，这部的结果把握不大。")
+            if (pointToChances && p.atLeast != null) append("可以看上面「可能打几分」各档的可能。")
         }
         match < GAP_LOW_MATCH && self >= GAP_SELF -> buildString {
             append("两个数不一致：不太是你常看的口味，预计评分却在你看过的作品里偏高。")
@@ -70,6 +77,10 @@ internal fun disagreementNote(match: Int, p: RatingPrediction, circleZ: Double?)
         else -> ""
     }
 }
+
+/** 匹配度说明显示在加减分列表下面：有列表时指一句，没有就不提。 */
+internal fun reasonsPointer(reasonUis: List<TasteMatchReasonUi>): String =
+    if (reasonUis.isNotEmpty()) "加减分最多的几项列在上面。" else ""
 
 /** 置信度单独成一句文案，不塞进理由长句。 */
 internal fun confidenceLabel(confidence: Double): String = when {

@@ -333,7 +333,8 @@ private val TasteMatchResult.circleText: String
  */
 private fun TasteMatchResult.matchReasonCore(predicted: Double?, reasonUis: List<TasteMatchReasonUi>): String {
     val gated = prediction?.takeIf { it.low != null && it.high != null && !isRated }
-    val tail = "共参考你评过分的 $modelSamples 部作品。" + TasteVerdict.familiarityNote(tasteSimilarity) + "（下方是题材依据）"
+    val tail = "共参考你评过分的 $modelSamples 部作品。" + TasteVerdict.familiarityNote(tasteSimilarity) +
+        reasonsPointer(reasonUis)
     return when {
         gated != null -> {
             val analogyText = analogy?.let {
@@ -344,8 +345,8 @@ private fun TasteMatchResult.matchReasonCore(predicted: Double?, reasonUis: List
             val basisText =
                 if (mainBasis.isNotEmpty()) "大众基线 ${"%.1f".format(gated.baseline)} 分，主要依据：$mainBasis。" else ""
             "匹配度看的是这部对你口味有多契合：是不是你常看的那类、题材相近的作品你打了几分、题材像不像。$circleText" +
-                "它和下面的预计评分是两回事——预计评分是你看完大概会打几分。" + analogyText +
-                disagreementNote(score, gated, circleZ) + basisText + tail
+                "它和预计评分是两回事——预计评分是你看完大概会打几分。" + analogyText +
+                disagreementNote(score, gated, circleZ, pointToChances = true) + basisText + tail
         }
         isRated && fromRatingModel ->
             "匹配度看的是这部对你口味有多契合：是不是你常看的那类、题材相近的作品你打了几分、题材像不像。$circleText$tail"
@@ -357,8 +358,8 @@ private fun TasteMatchResult.matchReasonCore(predicted: Double?, reasonUis: List
             }.orEmpty()
             analogyText + "主要看相近作品你打了几分，也参考$basis（高于你看过的 $satisfaction% 作品）和题材相似度；" + tail
         }
-        reasonUis.any { it.positive } -> "综合你的长期口味给出（下方为主要依据）"
-        reasonUis.isNotEmpty() -> "主要是这些维度拉低了匹配（下方）"
+        reasonUis.any { it.positive } -> "综合你的长期口味给出，主要依据是上面几项。"
+        reasonUis.isNotEmpty() -> "主要是上面这几项拉低了匹配。"
         else -> "与你的口味画像重合较少，仅供参考"
     }
 }

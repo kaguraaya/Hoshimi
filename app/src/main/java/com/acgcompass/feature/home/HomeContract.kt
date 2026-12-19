@@ -500,7 +500,7 @@ private fun bangumiSyncStatusText(s: com.acgcompass.data.sync.SyncStatus): Strin
     s.lastError != null && !s.hasSynced -> "同步失败：${s.lastError}"
     s.lastError != null -> "上次同步失败：${s.lastError}（最后成功 ${s.lastSyncText()}）"
     s.hasSynced -> "已同步 · ${s.lastSyncText()} · 本地 ${s.localCollectionCount} 部 · ${s.resultSummary()}"
-    else -> "尚未同步（已配置，点下方立即同步）"
+    else -> "尚未同步（已配置，点「立即同步」开始）"
 }
 
 /** 单源状态文案：只有连接测试的时间（这些源没有同步记录），失败优先标记；从没测试过显示「尚未同步」。 */

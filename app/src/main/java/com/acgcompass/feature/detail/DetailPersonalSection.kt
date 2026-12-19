@@ -96,7 +96,7 @@ internal fun PersonalSection(
                 if (options.localOnly) {
                     Text(
                         text = if (options.canSyncToBangumi) {
-                            "这是一条 VNDB 本地记录；只有点击下方按钮时才会同步到已匹配的 Bangumi 词条。"
+                            "这是一条 VNDB 本地记录；只有点「同步这条记录到 Bangumi」时才会同步到已匹配的 Bangumi 词条。"
                         } else {
                             "这是一条 VNDB 本地记录，当前没有可可靠匹配的 Bangumi 词条。"
                         },

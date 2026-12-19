@@ -44,7 +44,7 @@ enum class NetworkCheckItem(
     ALTERNATE(
         "另一个 API 地址",
         null,
-        "只是对照：看看换一个地址能不能连上。不带你的 Token，也不会自动切换。",
+        "只是对照：看看换一个地址是否正常。不带你的 Token，也不会自动切换。",
     ),
     ANILIST("AniList", NetworkCapability.ANILIST, "只影响 AniList 评分的补充，Bangumi 资料不受影响。"),
     TENRAI("Tenrai（MAL 评分）", NetworkCapability.TENRAI, "只影响 MAL 评分的补充，Bangumi 资料不受影响。"),
@@ -58,7 +58,7 @@ enum class NetworkCheckState { RUNNING, OK, FAILED, SKIPPED }
 data class NetworkCheckResult(
     val item: NetworkCheckItem,
     val state: NetworkCheckState,
-    /** 一句结果说明，例如「能连上（320 毫秒）」「超时（超过 12 秒）」。 */
+    /** 一句结果说明，例如「用时 320 毫秒」「超时（超过 12 秒没有回应）」。 */
     val detail: String,
     /** 实际访问的域名。 */
     val host: String? = null,
@@ -67,7 +67,7 @@ data class NetworkCheckResult(
     val durationMs: Long? = null,
 )
 
-/** 逐项检测公共资料、Staff、短评、登录页、个人同步、另一个 API 地址和其它评分源能不能连上。 */
+/** 逐项检测公共资料、Staff、短评、登录页、个人同步、另一个 API 地址和其它评分源的连接是否正常。 */
 interface NetworkCapabilityChecker {
     /** 要检测的项目（按当前设置跳过未启用的来源）。 */
     suspend fun items(): List<NetworkCheckItem>

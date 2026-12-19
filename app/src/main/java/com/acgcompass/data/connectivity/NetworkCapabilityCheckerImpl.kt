@@ -266,7 +266,7 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
             is AppResult.Success -> NetworkCheckResult(
                 item,
                 NetworkCheckState.OK,
-                "能连上（${elapsedText(started)}）",
+                "用时 ${elapsedText(started)}",
                 durationMs = System.currentTimeMillis() - started,
             )
             is AppResult.Failure -> NetworkCheckResult(
@@ -301,7 +301,7 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
                     NetworkCheckResult(
                         item,
                         NetworkCheckState.OK,
-                        "能连上（${elapsedText(started)}）",
+                        "用时 ${elapsedText(started)}",
                         host = host,
                         route = route,
                         durationMs = System.currentTimeMillis() - started,
