@@ -10,9 +10,11 @@ import com.acgcompass.domain.cache.CacheClearRequest
 import com.acgcompass.domain.cache.CacheLimitMode
 import com.acgcompass.domain.repository.CacheFillController
 import com.acgcompass.domain.repository.CacheRepository
+import com.acgcompass.domain.repository.LocalDataResetException
 import com.acgcompass.domain.repository.LocalDataResetter
 import com.acgcompass.domain.repository.WorkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -36,6 +38,7 @@ class CacheManagementViewModel @Inject constructor(
     private val busy = MutableStateFlow(false)
     private val filling = MutableStateFlow(false)
     private val message = MutableStateFlow<String?>(null)
+    private val resetting = AtomicBoolean(false)
     private var fillJob: Job? = null
 
     private val content = combine(
@@ -196,7 +199,26 @@ class CacheManagementViewModel @Inject constructor(
         "已清理 ${result.removedWorks} 部作品、${result.removedAssets} 项资源"
     }
 
-    suspend fun resetLocalData(): Boolean = runCatchingCancellable { localDataResetter.reset() }.isSuccess
+    /**
+     * 清除本地数据。成功时应用会重启，一般不会回到这里；返回 true 只在重启没成功时出现，由界面转到引导页。
+     * 没删干净时在页面上说明没删掉哪些，可以再试一次。
+     */
+    suspend fun resetLocalData(): Boolean {
+        if (!resetting.compareAndSet(false, true)) return false
+        val result = try {
+            runCatchingCancellable { localDataResetter.reset() }
+        } finally {
+            resetting.set(false)
+        }
+        result.exceptionOrNull()?.let { error ->
+            message.value = if (error is LocalDataResetException) {
+                "清除没有做完，没删掉：${error.parts.joinToString("、")}。可以再试一次"
+            } else {
+                "清除本地数据失败，可以再试一次"
+            }
+        }
+        return result.isSuccess
+    }
 
     fun consumeMessage() {
         message.value = null
