@@ -15,6 +15,7 @@ import kotlinx.coroutines.async
  *
  * 详情页打开时，口味特征和「角色 · Staff」会同时请求同一部作品的人物、角色列表（大番一份就有两百多 KB）；
  * 合并后只下载一次。后台请求还在排队时来了前台请求，前台不等它，自己按前台优先级发出。
+ * 它挂在单例上、活到进程结束，所以每存一次结果都顺手删掉已经过期的，不让看过的作品详情一直占着内存。
  */
 internal class RequestCoalescer<T>(
     private val ttlMillis: Long,
@@ -34,7 +35,10 @@ internal class RequestCoalescer<T>(
         fetch: suspend () -> AppResult<T>,
     ): AppResult<T> {
         if (!fresh) {
-            recent[key]?.takeIf { clock() - it.first <= ttlMillis }?.let { return AppResult.Success(it.second) }
+            recent[key]?.let { cached ->
+                if (clock() - cached.first <= ttlMillis) return AppResult.Success(cached.second)
+                recent.remove(key, cached)
+            }
         }
         val running = inFlight[key]
         val reuse = running != null &&
@@ -48,7 +52,16 @@ internal class RequestCoalescer<T>(
             }
         }
         val result = deferred.await()
-        if (result is AppResult.Success) recent[key] = clock() to result.data
+        if (result is AppResult.Success) remember(key, result.data)
         return result
+    }
+
+    /** 现在还存着的结果数（含刚过期、还没被删的）。 */
+    internal val cachedCount: Int get() = recent.size
+
+    private fun remember(key: String, data: T) {
+        val now = clock()
+        recent.entries.removeAll { now - it.value.first > ttlMillis }
+        recent[key] = now to data
     }
 }
