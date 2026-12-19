@@ -4,7 +4,6 @@ import com.acgcompass.domain.model.BackgroundTaskKind
 import com.acgcompass.domain.model.BackgroundTaskStatus
 import com.acgcompass.domain.model.TaskStop
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -120,7 +119,8 @@ internal fun relativeTime(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefau
         abs < SIX_HOURS -> "${abs / HOUR} 小时$suffix"
         else -> {
             val time = Instant.ofEpochMilli(at).atZone(zone)
-            val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), zone)
+            // LocalDate.ofInstant 要 Android 14 才有；这样写在 Android 8 起都能用。
+            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             when (time.toLocalDate()) {
                 today -> "今天 ${time.format(CLOCK)}"
                 today.minusDays(1) -> "昨天 ${time.format(CLOCK)}"
