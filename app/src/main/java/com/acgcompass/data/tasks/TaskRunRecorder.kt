@@ -98,7 +98,7 @@ class TaskRunRecorder @Inject constructor(
     companion object {
         /** 失败原因的一句话说明（不含请求地址、响应内容）。 */
         fun describe(error: AppError): String = when (error) {
-            is AppError.Network -> "网络连不上或超时"
+            is AppError.Network -> "网络异常或超时"
             is AppError.RateLimited -> "请求太频繁被限速，稍后会自动再试"
             is AppError.Server -> "对方服务器出错"
             // 带了具体原因（没配置账号、第三方地址没同意转发、换了账号）就照实说，不笼统说成登录失效。
@@ -111,7 +111,7 @@ class TaskRunRecorder @Inject constructor(
 
         fun describe(error: Throwable): String = when (error) {
             is com.acgcompass.core.common.CarriesAppError -> describe(error.appError)
-            is java.io.IOException -> "网络连不上或超时"
+            is java.io.IOException -> "网络异常或超时"
             else -> "出错了（${error.javaClass.simpleName}）"
         }
     }
