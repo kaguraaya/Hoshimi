@@ -4,6 +4,7 @@ import com.acgcompass.core.common.AppError
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.asException
 import com.acgcompass.core.common.runCatchingApp
+import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.core.network.BangumiLoginCheck
 import com.acgcompass.core.network.HttpErrorMapper
 import com.acgcompass.core.network.LoginPkceResult
@@ -13,6 +14,10 @@ import com.acgcompass.domain.auth.BangumiPkceProof
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -148,7 +153,7 @@ class BangumiOAuthClient @Inject constructor(
             clientSecret = configuredClientSecret(relayOn),
             refreshToken = refreshToken,
             redirectUri = NetworkConstants.BANGUMI_OAUTH_REDIRECT_URI,
-        ).tokenOrThrow()
+        ).tokenOrThrow(refreshRejectedAsUnauthorized = true)
     }
 
     /** Build credentials are mandatory for one-click OAuth; missing values never reach the network. */
@@ -182,9 +187,32 @@ class BangumiOAuthClient @Inject constructor(
 /**
  * 解析令牌响应：非 2xx 经 [HttpErrorMapper.mapStatusCode] 抛出领域错误（如 `400` 参数错误 /
  * `401` 凭据无效）；2xx 但缺 `access_token` 抛出 [AppError.FieldMissing]。
+ *
+ * [refreshRejectedAsUnauthorized]：续期时 Bangumi 回 400 `invalid_grant`（或 `INVALID_REFRESH_TOKEN`）
+ * 表示 refresh token 已经失效，按「凭据无效」处理，让上层提示重新登录；中转服务自己的 400（参数不对）
+ * 用的是别的错误码，仍按普通失败稍后重试。
  */
-private fun Response<BangumiTokenResponseDto>.tokenOrThrow(): BangumiTokenResponseDto {
+private fun Response<BangumiTokenResponseDto>.tokenOrThrow(
+    refreshRejectedAsUnauthorized: Boolean = false,
+): BangumiTokenResponseDto {
     val token = body()?.takeIf { isSuccessful && !it.accessToken.isNullOrBlank() }
-    val error = if (isSuccessful) AppError.FieldMissing() else HttpErrorMapper.mapStatusCode(code())
-    return token ?: throw error.asException()
+    if (token != null) return token
+    val error = when {
+        isSuccessful -> AppError.FieldMissing()
+        refreshRejectedAsUnauthorized && code() == HTTP_BAD_REQUEST && oauthErrorCode() in REFRESH_REJECTED ->
+            AppError.Unauthorized(cause = "Bangumi 说这次登录已经失效", nextStep = "请重新登录 Bangumi")
+        else -> HttpErrorMapper.mapStatusCode(code())
+    }
+    throw error.asException()
 }
+
+/** 令牌错误响应里的 `error` 字段；读不出来就是 null。 */
+private fun Response<*>.oauthErrorCode(): String? = runCatchingCancellable {
+    errorBody()?.string()?.take(MAX_ERROR_BODY_CHARS)?.let { text ->
+        Json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+    }
+}.getOrNull()?.lowercase()
+
+private const val HTTP_BAD_REQUEST = 400
+private const val MAX_ERROR_BODY_CHARS = 4_096
+private val REFRESH_REJECTED = setOf("invalid_grant", "invalid_refresh_token")

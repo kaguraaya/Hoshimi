@@ -1,5 +1,6 @@
 package com.acgcompass.data.remote.bangumi
 
+import com.acgcompass.core.common.AppError
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.network.BangumiLoginCheck
 import com.acgcompass.core.network.LoginPkceResult
@@ -7,8 +8,11 @@ import com.acgcompass.core.security.BangumiPkce
 import com.acgcompass.domain.auth.BangumiPkceProof
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
 
 private val ON = BangumiOAuthRelaySwitch.ALWAYS_ON
@@ -138,6 +142,33 @@ class BangumiOAuthClientTest : StringSpec({
         api.lastBinding shouldBe null
         check.last shouldBe LoginPkceResult.DIRECT
     }
+
+    "refresh rejected by Bangumi with invalid_grant counts as invalid credentials" {
+        val api = RecordingOAuthApi(refreshError = 400 to """{"error":"invalid_grant","error_description":"x"}""")
+        val client = BangumiOAuthClient(api, "client-id", "", "https://oauth.example", ON)
+
+        val result = client.refreshToken("refresh")
+        result.shouldBeInstanceOf<AppResult.Failure>()
+        result.error.shouldBeInstanceOf<AppError.Unauthorized>()
+    }
+
+    "a relay parameter error on refresh stays a retryable failure" {
+        val api = RecordingOAuthApi(refreshError = 400 to """{"error":"invalid_refresh_token_request"}""")
+        val client = BangumiOAuthClient(api, "client-id", "", "https://oauth.example", ON)
+
+        val result = client.refreshToken("refresh")
+        result.shouldBeInstanceOf<AppResult.Failure>()
+        (result.error is AppError.Unauthorized) shouldBe false
+    }
+
+    "a non JSON 400 on refresh stays a retryable failure" {
+        val api = RecordingOAuthApi(refreshError = 400 to "<html>bad</html>")
+        val client = BangumiOAuthClient(api, "client-id", "", "https://oauth.example", ON)
+
+        val result = client.refreshToken("refresh")
+        result.shouldBeInstanceOf<AppResult.Failure>()
+        (result.error is AppError.Unauthorized) shouldBe false
+    }
 })
 
 private const val VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
@@ -145,6 +176,7 @@ private const val BINDING = "1766480000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 
 private class RecordingOAuthApi(
     private val exchangeHeaders: okhttp3.Headers = headersOf(),
+    private val refreshError: Pair<Int, String>? = null,
 ) : BangumiOAuthApi {
     var exchangeCalls: Int = 0
     var lastVerifier: String? = null
@@ -174,5 +206,7 @@ private class RecordingOAuthApi(
         refreshToken: String,
         redirectUri: String,
         grantType: String,
-    ): Response<BangumiTokenResponseDto> = Response.success(BangumiTokenResponseDto(accessToken = "token"))
+    ): Response<BangumiTokenResponseDto> = refreshError?.let { (code, body) ->
+        Response.error(code, body.toResponseBody("application/json".toMediaType()))
+    } ?: Response.success(BangumiTokenResponseDto(accessToken = "token"))
 }
