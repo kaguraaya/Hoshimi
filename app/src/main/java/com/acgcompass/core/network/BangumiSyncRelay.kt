@@ -21,6 +21,15 @@ object BangumiSyncRelay {
     /** 中转服务自己拒绝或出错（没开同步、限流、连不上 Bangumi 等），和登录状态无关。 */
     const val SOURCE_RELAY: String = "relay"
 
+    /**
+     * 经中转的请求每段最多等多久。中转服务等 Bangumi 最多 30 秒，这里多留 5 秒：Bangumi 慢的时候，
+     * 拿到的是中转服务说的「连 Bangumi 超时」，能看出是哪一段慢，而不是这边先超时。
+     */
+    const val READ_TIMEOUT_MILLIS: Int = 35_000
+
+    /** 标在改发到中转服务的请求上（OkHttp 请求标签），超时拦截器据此放宽等待时间。 */
+    object Relayed
+
     private const val USERNAME = "[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}"
     private const val SUBJECT_ID = "[1-9][0-9]{0,8}"
     private val ME = Regex("^/v0/me$")

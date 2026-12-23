@@ -95,8 +95,12 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
 
     override suspend fun check(item: NetworkCheckItem): NetworkCheckResult {
         val settings = runCatchingCancellable { settingsDataStore.settings.first() }.getOrElse { SettingsState() }
-        return withTimeoutOrNull(CHECK_TIMEOUT_MS) { runCheck(item, settings) }
-            ?: NetworkCheckResult(item, NetworkCheckState.FAILED, TIMEOUT_TEXT)
+        // 经登录中转读账号信息时，中转服务还要再等 Bangumi（单个请求最多等 35 秒），这一项跟着放宽。
+        val relayedAccount = item == NetworkCheckItem.ACCOUNT && settings.bangumiSyncViaRelay && syncRelayBase != null
+        val limit = if (relayedAccount) RELAY_CHECK_TIMEOUT_MS else CHECK_TIMEOUT_MS
+        val timeoutText = if (relayedAccount) RELAY_TIMEOUT_TEXT else TIMEOUT_TEXT
+        return withTimeoutOrNull(limit) { runCheck(item, settings) }
+            ?: NetworkCheckResult(item, NetworkCheckState.FAILED, timeoutText)
     }
 
     private suspend fun runCheck(item: NetworkCheckItem, settings: SettingsState): NetworkCheckResult = when (item) {
@@ -344,6 +348,8 @@ class NetworkCapabilityCheckerImpl @Inject constructor(
     private companion object {
         const val CHECK_TIMEOUT_MS = 12_000L
         const val TIMEOUT_TEXT = "超时（超过 12 秒没有回应）"
+        const val RELAY_CHECK_TIMEOUT_MS = 40_000L
+        const val RELAY_TIMEOUT_TEXT = "超时（等了 40 秒没有结果，多半是 Bangumi 官方接口这会儿很慢，不是登录失效）"
         const val HTTP_SERVER_ERROR = 500
         val HTTP_OK_RANGE = 200..299
 
