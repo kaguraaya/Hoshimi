@@ -164,8 +164,8 @@ keyPassword=...
 3. 环境变量：`BANGUMI_CLIENT_ID`、`BANGUMI_CLIENT_SECRET`、`BANGUMI_OAUTH_PROXY_BASE_URL`。
 
 - 回调地址固定为 `hoshimi://oauth/bangumi/callback`。
-- 配置了 `oauthProxyBaseUrl` 时，授权页、登录和令牌的换取 / 刷新都经过这个登录中转服务（它只负责 Bangumi 登录这条路径，
-  不代理作品资料、短评、评分补充和收藏同步），`client_secret` 只放在中转服务端，不会打进安装包；
+- 配置了 `oauthProxyBaseUrl` 时，授权页、登录和令牌的换取 / 刷新都经过这个登录中转服务；用户开启「经登录中转同步收藏」后，
+  账号信息和收藏的读写也经它转交 Bangumi 官方（作品资料、短评、评分补充不经过它）。`client_secret` 只放在中转服务端，不会打进安装包；
   没有代理时 `client_secret` 会进入 BuildConfig，纯客户端应用里的密钥可能被逆向提取，发布时应使用专用 OAuth 应用并定期轮换。
 - 没有凭据也能构建，一键登录入口保持禁用，用户可以在设置里手动填写 Access Token。
 
@@ -233,7 +233,8 @@ app/src/main/java/com/acgcompass/
 
 ## 隐私与安全
 
-- 除了一键登录用的登录中转服务（只处理 Bangumi 登录与令牌），没有自有服务器，不收集用户数据。API Key 与 Token 只保存在设备本地加密存储（`EncryptedSharedPreferences`）。
+- 除了登录中转服务（处理 Bangumi 登录与令牌；开启「经登录中转同步收藏」后也转交账号信息和收藏请求），没有自有服务器。
+  中转服务不保存用户数据，但托管平台可能保留访问日志（IP 和请求地址）。API Key 与 Token 只保存在设备本地加密存储（`EncryptedSharedPreferences`）。
 - Bangumi 个人 Token 只在你同意后才会发往自定义的非官方地址；内置的社区反代实测不转发登录凭据，所以从不发给它。没同意或地址不转发时，公开内容照常匿名经它获取，账号信息、收藏同步和写入不发出。不会自动切换到别的地址发送。
 - AI 请求只发往你配置的服务商；是否把短评发给 AI 可以在「设置 → 隐私」关闭。
 - 不要在 Issue / PR 里粘贴任何密钥。签名文件、`keystore.properties`、`local.properties` 都在 `.gitignore` 中，不要提交。

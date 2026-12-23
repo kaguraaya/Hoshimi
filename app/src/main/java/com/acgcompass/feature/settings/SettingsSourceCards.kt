@@ -99,13 +99,14 @@ internal fun BangumiOAuthLoginCard(relay: BangumiRelayToggles, onLogin: () -> Un
 /** 经登录中转同步的说明。 */
 internal const val BANGUMI_SYNC_RELAY_DESCRIPTION: String =
     "国内常见网络连不上 Bangumi 官方接口，社区反代又不转发登录凭据，登录后收藏同步不了。开启后，读取和修改账号信息、" +
-        "收藏都由登录中转服务转交给 Bangumi 官方（只转发、不保存）；作品资料、搜索和评分照旧按下面的 API 地址。" +
-        "能直连官方接口时不需要开。"
+        "收藏都由登录中转服务转交给 Bangumi 官方；作品资料、搜索和评分照旧按下面的 API 地址。" +
+        "中转服务不保存你的收藏，但服务商可能保留你的访问日志（IP 和请求地址）。能直连官方接口时不需要开。"
 
 /** 登录中转服务开关的说明（设置页和首启引导共用）。 */
 internal const val BANGUMI_RELAY_DESCRIPTION: String =
     "国内常见网络打不开 Bangumi 的登录页，一键登录要经登录中转服务：登录页、账号密码和验证码由它转交给 Bangumi，" +
-        "令牌也在那里换取。不勾选的话，在普通网络环境里不能用一键登录（可以改用手动填 Token）。"
+        "令牌也在那里换取。中转服务不保存账号密码和令牌，但服务商可能保留你的访问日志（IP 和请求地址）。" +
+        "不勾选的话，在普通网络环境里不能用一键登录（可以改用手动填 Token）。"
 
 // region 可复用基础块
 
