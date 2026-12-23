@@ -2,7 +2,9 @@ package com.acgcompass.feature.auth
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -120,6 +122,7 @@ private class ScheduledChecks {
  * 主页面打不开（连接失败、超时、5xx，或者 30 秒内什么都没显示出来）时按 [LoginLoadPolicy] 自动重试一次，
  * 还不行就交给 [onError] 显示说明；浏览器自带的错误页始终被说明层盖住。
  */
+@Suppress("TooManyFunctions") // 每个 WebViewClient 回调各一个函数
 internal class OAuthLoginPageClient(
     private val authorizeUrl: String,
     private val page: OAuthPageCallbacks,
@@ -233,6 +236,21 @@ internal class OAuthLoginPageClient(
         if (code >= HTTP_SERVER_ERROR) {
             handleFailure(view, request.url.toString(), outcomeOf(code), "服务器出错（HTTP $code）", code)
         }
+    }
+
+    /**
+     * 登录页的网页进程崩溃或被系统回收。不处理的话整个应用会跟着退出；这里认下、拆掉这个已经不能用的浏览器，
+     * 交给页面重新打开登录页。
+     */
+    override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+        dispose()
+        onSlow(false)
+        view?.let { dead ->
+            (dead.parent as? ViewGroup)?.removeView(dead)
+            dead.destroy()
+        }
+        page.onRendererGone()
+        return true
     }
 
     private companion object {

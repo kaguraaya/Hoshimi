@@ -83,7 +83,10 @@ fun BangumiOAuthRoute(onBack: () -> Unit, viewModel: BangumiOAuthViewModel = hil
     )
 }
 
-/** 应用内浏览器里的登录页要用的回调：拦截回跳地址、限制可去的页面、记录页面请求和加载结果。 */
+/**
+ * 应用内浏览器里的登录页要用的回调：拦截回跳地址、限制可去的页面、记录页面请求和加载结果；
+ * 网页进程崩溃后由 [onRendererGone] 重新打开登录页。
+ */
 internal data class OAuthPageCallbacks(
     val isRedirect: (String) -> Boolean,
     val isAllowedNavigation: (String) -> Boolean,
@@ -91,6 +94,7 @@ internal data class OAuthPageCallbacks(
     val onRedirect: (String) -> Unit,
     val onPageRequest: (String) -> Unit,
     val onPageResult: (String, NetworkOutcome, Int?) -> Unit,
+    val onRendererGone: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,6 +166,7 @@ private fun OAuthWebView(
     page: OAuthPageCallbacks,
     onSwitchAccount: () -> Unit,
     onSkipLogin: () -> Unit,
+    onReload: () -> Unit = onSwitchAccount,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     // 主页面加载失败的原因；非空时盖一层说明，给出「重试」和「先不登录」。
@@ -173,7 +178,13 @@ private fun OAuthWebView(
     val client = remember(authorizeUrl) {
         OAuthLoginPageClient(
             authorizeUrl = authorizeUrl,
-            page = page,
+            page = page.copy(
+                // 网页进程没了：旧浏览器已经拆掉，不再碰它；重新生成授权地址，页面随之换一个新浏览器。
+                onRendererGone = {
+                    webView = null
+                    onReload()
+                },
+            ),
             onError = { pageError = it },
             onNotice = { pageNotice = it },
             onSlow = { pageSlow = it },
