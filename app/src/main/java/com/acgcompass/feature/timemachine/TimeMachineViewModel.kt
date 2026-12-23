@@ -267,7 +267,7 @@ constructor(
             try {
                 if (!bangumiSyncManager.isConfigured()) {
                     _message.value =
-                        "未配置 Bangumi 账号。本地时光机已可使用；在「设置 → 数据源」登录后可从云端导入"
+                        "未配置 Bangumi 账号。本地时光机已可使用；在「设置 → 数据源」登录后可从 Bangumi 导入"
                     return@launch
                 }
                 when (val r = bangumiSyncManager.syncCollections()) {

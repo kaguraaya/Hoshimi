@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 
 /**
  *
@@ -28,7 +29,11 @@ class OnboardingContractTest : StringSpec({
         val allText = (state.highlights.joinToString { it.title + it.description })
         allText shouldContain "播放"
         allText shouldContain "下载"
-        allText shouldContain "本机"
+        allText shouldContain "这台手机"
+        allText shouldContain "和你的账号同步"
+        // Hoshimi 没有自己的云端存储，说明里不提「云备份」「云端」，免得让人以为数据还会上传到别处。
+        allText shouldNotContain "云备份"
+        allText shouldNotContain "云端"
         allText shouldContain "反代"
         allText shouldContain "API Key"
     }

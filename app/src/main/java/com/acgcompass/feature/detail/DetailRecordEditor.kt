@@ -105,10 +105,10 @@ internal class DetailRecordEditor(
         val tasteNote = if (rating != null) "；口味画像将在后台更新" else ""
 
         if (subjectId == null) return "已本地保存（该作品在 Bangumi 无对应词条，仅本地，不同步）$tasteNote"
-        if (!configured) return "已本地保存；未配置 Bangumi Token，未同步到云端$tasteNote"
+        if (!configured) return "已本地保存；还没登录 Bangumi，没有同步过去$tasteNote"
         // 写回前确认条目在 Bangumi 存在，避免对无词条作品反复 PATCH/POST 报错。
         if (!detailInteractions.bangumiSubjectExists(subjectId)) {
-            return "已本地保存；该作品在 Bangumi 无词条，无法同步到云端$tasteNote"
+            return "已本地保存；该作品在 Bangumi 无词条，无法同步到 Bangumi$tasteNote"
         }
         val result = detailInteractions.updateBangumiRecord(
             subjectId,
