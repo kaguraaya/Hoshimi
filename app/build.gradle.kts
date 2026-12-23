@@ -271,6 +271,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
+    // 只用来读出 0.57.0 及更早版本保存的凭据并迁移；迁移代码删掉时一起去掉。
     implementation(libs.androidx.security.crypto)
 
     // Network / serialization

@@ -34,7 +34,7 @@ internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
  *
  * 基于 Jetpack DataStore (Preferences) 保存布尔开关与主题等本地偏好，并以 [Flow] 对外暴露，
  * 提供 `suspend` setter 写入。**绝不**保存任何凭据 / key / token —— 凭据由
- * `CredentialStore`（EncryptedSharedPreferences + Keystore）单独加密隔离。
+ * `CredentialStore`（Android Keystore 加密）单独加密隔离。
  *
  * 读取失败（如反序列化异常）时回退为 [SettingsState] 默认值，保证应用不崩溃。
  */

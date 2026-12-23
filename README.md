@@ -225,7 +225,7 @@ app/src/main/java/com/acgcompass/
 - **语言 / UI**：Kotlin 2.0 · Jetpack Compose · Material 3 · Haze（底栏毛玻璃）
 - **异步**：Coroutines / Flow
 - **依赖注入**：Hilt
-- **持久化**：Room · DataStore · EncryptedSharedPreferences
+- **持久化**：Room · DataStore · Android Keystore（凭据加密）
 - **网络**：Retrofit / OkHttp · kotlinx.serialization
 - **后台**：WorkManager
 - **测试**：JUnit · Robolectric · Compose UI Test · Roborazzi

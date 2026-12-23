@@ -4,7 +4,7 @@ package com.acgcompass.data.credential
  * 凭据归属的数据源 / 服务标识。
  *
  * 每个 [SourceId] 对应一组用户自行提供的凭据（token / apiKey / OAuth client 等），
- * 由 `CredentialStore` 以加密形式（EncryptedSharedPreferences + Keystore）单独隔离存储。
+ * 由 `CredentialStore` 以加密形式（Android Keystore）单独隔离存储。
  *
  * - [BANGUMI]：主来源，支持 Access Token 和 OAuth。
  * - [ANILIST]：补充来源，公共查询免鉴权并支持可选 Token。

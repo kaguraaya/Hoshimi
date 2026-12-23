@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
  * Credential plaintext (key/token/secret) is never stored in
  * Room. This entity holds only whether a source is [configured], its [status]
  * label and the [lastTestedAt] timestamp. Actual secrets live exclusively in the
- * encrypted credential store (EncryptedSharedPreferences / Keystore).
+ * encrypted credential store (Android Keystore).
  */
 @Entity(tableName = "credential_meta")
 data class CredentialMetaEntity(

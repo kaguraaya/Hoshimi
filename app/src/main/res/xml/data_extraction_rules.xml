@@ -10,6 +10,9 @@
     <cloud-backup>
         <exclude
             domain="sharedpref"
+            path="hoshimi_credentials_v2.xml" />
+        <exclude
+            domain="sharedpref"
             path="acg_compass_credentials.xml" />
         <exclude
             domain="root"
@@ -52,6 +55,9 @@
             path="datastore/acg_compass_sync_status.preferences_pb" />
     </cloud-backup>
     <device-transfer>
+        <exclude
+            domain="sharedpref"
+            path="hoshimi_credentials_v2.xml" />
         <exclude
             domain="sharedpref"
             path="acg_compass_credentials.xml" />
