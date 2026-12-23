@@ -61,14 +61,14 @@ class FirstRunWalkthroughTest {
                 NetworkCheckItem.COMMENTS to result(
                     NetworkCheckItem.COMMENTS,
                     NetworkCheckState.OK,
-                    "能连上（320 毫秒）",
+                    "用时 320 毫秒",
                     "next.bgm.tv",
                     "Bangumi 官方（固定直连，不跟随 API 地址设置）",
                 ),
                 NetworkCheckItem.LOGIN to result(
                     NetworkCheckItem.LOGIN,
                     NetworkCheckState.OK,
-                    "能连上（410 毫秒）",
+                    "用时 410 毫秒",
                     "login.example",
                     "登录中转服务",
                 ),
@@ -80,7 +80,7 @@ class FirstRunWalkthroughTest {
                 NetworkCheckItem.ALTERNATE to result(
                     NetworkCheckItem.ALTERNATE,
                     NetworkCheckState.OK,
-                    "能连上（1180 毫秒）",
+                    "用时 1180 毫秒",
                     "bgmapi.anibt.net",
                     "社区反代（第三方）",
                 ),
@@ -100,7 +100,7 @@ class FirstRunWalkthroughTest {
                 NetworkStatusScreen(state = state, now = now, onBack = {}, onRunChecks = {})
             }
         }
-        compose.onNodeWithText("社区反代（第三方）能连上", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("社区反代（第三方）正常", substring = true).assertIsDisplayed()
         compose.onNodeWithText("平时：", substring = true).assertIsDisplayed()
         shot("network-status")
     }

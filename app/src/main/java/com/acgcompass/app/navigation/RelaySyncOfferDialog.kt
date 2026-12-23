@@ -36,7 +36,7 @@ fun RelaySyncOfferDialog(reason: String, onAnswer: (enable: Boolean) -> Unit) {
     ) {
         Text(reason, style = MaterialTheme.typography.bodyLarge)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DialogPoint(Icons.Outlined.Shield, "账号信息和收藏经登录中转服务交给 Bangumi 官方，只转发、不保存")
+            DialogPoint(Icons.Outlined.Shield, "账号信息和收藏经登录中转服务交给 Bangumi 官方；中转服务不保存，但服务商可能保留你的访问日志")
             DialogPoint(Icons.Outlined.Public, "作品资料、搜索和评分照旧走现在的 API 地址")
             DialogPoint(Icons.Outlined.Settings, "随时可以在「设置 → 数据源 → Bangumi」关掉")
         }

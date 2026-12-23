@@ -240,8 +240,8 @@ private fun com.acgcompass.domain.taste.RatingPrediction.readingGuide(): List<St
     val mode = com.acgcompass.domain.taste.scoreLabel(s.mode)
     return listOfNotNull(
         "预计你会打 $median 分：落在中间的分数，打得比它高、比它低的可能都不超过一半。",
-        "平均 ${"%.1f".format(rating)} 分：把每个分数按可能大小加权平均。低分那几档会把它往下拉，所以常比上面的数低一点。",
-        "最可能 $mode 分（${(s.modeChance * PERCENT).roundToInt()}%）：单个分数里可能最大的一档，不一定和上面的数相同。",
+        "平均 ${"%.1f".format(rating)} 分：把每个分数按可能大小加权平均。低分那几档会把它往下拉，所以常比「预计你会打」的分数低一点。",
+        "最可能 $mode 分（${(s.modeChance * PERCENT).roundToInt()}%）：单个分数里可能最大的一档，不一定和「预计你会打」的分数相同。",
         "「打 9 分以上」：9 分和 10 分两档的可能加起来。".takeIf { highChance != null },
     )
 }

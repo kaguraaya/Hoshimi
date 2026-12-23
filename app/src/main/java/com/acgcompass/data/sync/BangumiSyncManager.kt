@@ -193,7 +193,7 @@ class BangumiSyncManager @Inject constructor(
         }
         runCatchingCancellable { settingsDataStore.setBangumiUsername(username) }
         val now = System.currentTimeMillis()
-        val mark = syncPrefs.syncMark(username)
+        val mark = usableSyncMark(syncPrefs.syncMark(username), userCollectionDao.count())
         val fetched = when (val f = fetcher.fetch(username, mode, mark, now)) {
             is AppResult.Failure -> return AppResult.Failure(f.error)
             is AppResult.Success -> f.data

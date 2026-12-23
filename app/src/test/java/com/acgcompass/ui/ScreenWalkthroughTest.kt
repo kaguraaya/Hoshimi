@@ -322,7 +322,7 @@ class ScreenWalkthroughTest {
             likelyText = "最可能 9 分（43%）",
             readingGuide = listOf(
                 "预计你会打 9 分：落在中间的分数，打得比它高、比它低的可能都不超过一半。",
-                "平均 8.5 分：把每个分数按可能大小加权平均。低分那几档会把它往下拉，所以常比上面的数低一点。",
+                "平均 8.5 分：把每个分数按可能大小加权平均。低分那几档会把它往下拉，所以常比「预计你会打」的分数低一点。",
             ),
             highChanceStrong = true,
             chanceBuckets = listOf(
@@ -370,7 +370,7 @@ class ScreenWalkthroughTest {
             likelyText = "最可能 9 分（43%）",
             readingGuide = listOf(
                 "预计你会打 9 分：落在中间的分数，打得比它高、比它低的可能都不超过一半。",
-                "平均 8.5 分：把每个分数按可能大小加权平均。低分那几档会把它往下拉，所以常比上面的数低一点。",
+                "平均 8.5 分：把每个分数按可能大小加权平均。低分那几档会把它往下拉，所以常比「预计你会打」的分数低一点。",
             ),
             highChanceStrong = true,
             chanceBuckets = listOf(

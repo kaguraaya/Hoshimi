@@ -50,6 +50,15 @@ class IncrementalSyncTest {
     }
 
     @Test
+    fun anEmptyLocalLibraryIgnoresTheLastMark() {
+        // 从系统备份恢复时数据库不跟着回来，进度却可能还在：本机没有收藏就完整拉取。
+        val mark = BangumiSyncMark("alice", highWaterMillis = at(50), lastFullSyncAt = at(0))
+        assertNull(usableSyncMark(mark, localCollections = 0))
+        assertEquals(mark, usableSyncMark(mark, localCollections = 12))
+        assertNull(usableSyncMark(null, localCollections = 12))
+    }
+
+    @Test
     fun nothingNewFetchesOnePage() = runBlocking {
         val all = listOf(50L, 40L, 30L, 20L).mapIndexed { i, m -> item(i + 1, m) }
         val offsets = mutableListOf<Int>()

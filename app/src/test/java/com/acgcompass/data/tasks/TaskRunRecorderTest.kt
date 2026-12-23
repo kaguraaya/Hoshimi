@@ -56,7 +56,7 @@ class TaskRunRecorderTest {
         assertTrue(thrown is IOException)
         val row = db.taskRunDao().get("cache_fill")!!
         assertFalse(row.running)
-        assertEquals("网络连不上或超时", row.lastError)
+        assertEquals("网络异常或超时", row.lastError)
     }
 
     @Test

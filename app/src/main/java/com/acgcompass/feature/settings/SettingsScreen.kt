@@ -619,7 +619,7 @@ private fun LazyListScope.tasksAndNetworkItems(actions: SettingsActions) {
     item(key = "network_status") {
         SettingsSummaryRow(
             title = "网络状况",
-            statusText = "作品资料、Staff、短评、登录、个人同步、其它评分源分别能不能连上",
+            statusText = "分别检测作品资料、Staff、短评、登录、个人同步和其它评分源的连接是否正常",
             lastTestedAtText = null,
             onClick = actions.onOpenNetworkStatus,
         )
