@@ -1,8 +1,13 @@
 package com.acgcompass.data.remote.bangumi
 
 import com.acgcompass.core.common.AppResult
+import com.acgcompass.core.network.BangumiLoginCheck
+import com.acgcompass.core.network.LoginPkceResult
+import com.acgcompass.core.security.BangumiPkce
+import com.acgcompass.domain.auth.BangumiPkceProof
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import retrofit2.Response
 
@@ -83,10 +88,67 @@ class BangumiOAuthClientTest : StringSpec({
         client.canRefresh() shouldBe false
         (client.buildAuthorizeUrl("state") is AppResult.Failure) shouldBe true
     }
+
+    "relay authorization carries an S256 challenge of the returned verifier" {
+        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "", "https://oauth.example", ON)
+        val request = (client.buildAuthorizeUrl("state", codeVerifier = VERIFIER) as AppResult.Success).data
+        val url = request.authorizeUrl.toHttpUrl()
+
+        request.codeVerifier shouldBe VERIFIER
+        url.queryParameter("code_challenge") shouldBe BangumiPkce.codeChallengeS256(VERIFIER)
+        url.queryParameter("code_challenge_method") shouldBe "S256"
+    }
+
+    "direct authorization to Bangumi carries no PKCE parameters" {
+        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "client-secret", "", ON)
+        val request = (client.buildAuthorizeUrl("state", codeVerifier = VERIFIER) as AppResult.Success).data
+        val url = request.authorizeUrl.toHttpUrl()
+
+        request.codeVerifier shouldBe null
+        url.queryParameter("code_challenge") shouldBe null
+        url.queryParameter("code_challenge_method") shouldBe null
+    }
+
+    "relay token exchange sends the verifier and binding and records the relay result" {
+        val api = RecordingOAuthApi(exchangeHeaders = headersOf("x-hoshimi-pkce", "verified"))
+        val check = BangumiLoginCheck()
+        val client = BangumiOAuthClient(api, "client-id", "", "https://oauth.example", ON, check)
+
+        (client.exchangeCode("code", "state", BangumiPkceProof(VERIFIER, BINDING)) is AppResult.Success) shouldBe true
+        api.lastVerifier shouldBe VERIFIER
+        api.lastBinding shouldBe BINDING
+        check.last shouldBe LoginPkceResult.VERIFIED
+    }
+
+    "an old relay that reports nothing is recorded as not reported" {
+        val check = BangumiLoginCheck()
+        val client = BangumiOAuthClient(RecordingOAuthApi(), "client-id", "", "https://oauth.example", ON, check)
+
+        client.exchangeCode("code", "state")
+        check.last shouldBe LoginPkceResult.NOT_REPORTED
+    }
+
+    "direct token exchange never sends PKCE fields" {
+        val api = RecordingOAuthApi()
+        val check = BangumiLoginCheck()
+        val client = BangumiOAuthClient(api, "client-id", "client-secret", "", ON, check)
+
+        client.exchangeCode("code", "state", BangumiPkceProof(VERIFIER, BINDING))
+        api.lastVerifier shouldBe null
+        api.lastBinding shouldBe null
+        check.last shouldBe LoginPkceResult.DIRECT
+    }
 })
 
-private class RecordingOAuthApi : BangumiOAuthApi {
+private const val VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+private const val BINDING = "1766480000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+private class RecordingOAuthApi(
+    private val exchangeHeaders: okhttp3.Headers = headersOf(),
+) : BangumiOAuthApi {
     var exchangeCalls: Int = 0
+    var lastVerifier: String? = null
+    var lastBinding: String? = null
 
     override suspend fun exchangeCode(
         endpoint: String,
@@ -96,9 +158,13 @@ private class RecordingOAuthApi : BangumiOAuthApi {
         redirectUri: String,
         state: String,
         grantType: String,
+        codeVerifier: String?,
+        pkceBinding: String?,
     ): Response<BangumiTokenResponseDto> {
         exchangeCalls++
-        return Response.success(BangumiTokenResponseDto(accessToken = "token"))
+        lastVerifier = codeVerifier
+        lastBinding = pkceBinding
+        return Response.success(BangumiTokenResponseDto(accessToken = "token"), exchangeHeaders)
     }
 
     override suspend fun refreshToken(

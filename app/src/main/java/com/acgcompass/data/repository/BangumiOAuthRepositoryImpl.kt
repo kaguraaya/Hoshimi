@@ -18,6 +18,7 @@ import com.acgcompass.data.remote.bangumi.BangumiTokenResponseDto
 import com.acgcompass.data.sync.BangumiRelayOffers
 import com.acgcompass.domain.auth.BangumiAuthorization
 import com.acgcompass.domain.auth.BangumiOAuthRepository
+import com.acgcompass.domain.auth.BangumiPkceProof
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.NonCancellable
@@ -37,11 +38,11 @@ class BangumiOAuthRepositoryImpl @Inject constructor(
 
     override suspend fun buildAuthorization(state: String): AppResult<BangumiAuthorization> =
         oauthClient.buildAuthorizeUrl(state).map { request ->
-            BangumiAuthorization(request.authorizeUrl, request.state)
+            BangumiAuthorization(request.authorizeUrl, request.state, request.codeVerifier)
         }
 
-    override suspend fun exchangeCodeAndPersist(code: String, state: String): AppResult<Unit> =
-        when (val result = oauthClient.exchangeCode(code, state)) {
+    override suspend fun exchangeCodeAndPersist(code: String, state: String, pkce: BangumiPkceProof?): AppResult<Unit> =
+        when (val result = oauthClient.exchangeCode(code, state, pkce)) {
             is AppResult.Failure -> result
             // 令牌已经换到：保存令牌、启用 Bangumi、读账号信息要一起做完。在登录页按返回会取消这次协程，
             // 不能停在「存了令牌、Bangumi 还没启用」的半路。

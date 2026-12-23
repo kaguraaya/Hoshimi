@@ -25,7 +25,10 @@ import retrofit2.http.Url
 @Suppress("LongParameterList")
 interface BangumiOAuthApi {
 
-    /** 用授权码换取 Access / Refresh Token（`grant_type=authorization_code`）。 */
+    /**
+     * 用授权码换取 Access / Refresh Token（`grant_type=authorization_code`）。
+     * [codeVerifier] / [pkceBinding] 只发给登录中转服务（由它核对 PKCE）；为空时不出现在表单里。
+     */
     @FormUrlEncoded
     @POST
     suspend fun exchangeCode(
@@ -36,6 +39,8 @@ interface BangumiOAuthApi {
         @Field("redirect_uri") redirectUri: String,
         @Field("state") state: String,
         @Field("grant_type") grantType: String = "authorization_code",
+        @Field("code_verifier") codeVerifier: String? = null,
+        @Field("hoshimi_pkce") pkceBinding: String? = null,
     ): Response<BangumiTokenResponseDto>
 
     /** 用 Refresh Token 续期 Access Token（`grant_type=refresh_token`）。 */

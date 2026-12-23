@@ -66,6 +66,8 @@ data class DiagnosticsInput(
     val stops: List<TaskStop>,
     val crashes: List<CrashLog.Entry>,
     val taste: TasteStats?,
+    /** 本次打开应用以来最近一次 Bangumi 一键登录时授权码的核对方式；没登录过为 null。 */
+    val loginCheck: String? = null,
 )
 
 /**
@@ -88,7 +90,10 @@ object DiagnosticsReport {
                 appendLine("【${section.label}】")
                 when (section) {
                     DiagnosticsSection.DEVICE -> device(input.device)
-                    DiagnosticsSection.NETWORK -> network(input.network, day)
+                    DiagnosticsSection.NETWORK -> {
+                        network(input.network, day)
+                        input.loginCheck?.let { appendLine("最近一次登录：$it") }
+                    }
                     DiagnosticsSection.TASKS -> tasks(input.tasks, input.stops, day)
                     DiagnosticsSection.CRASHES -> crashes(input.crashes)
                     DiagnosticsSection.TASTE -> taste(input.taste)

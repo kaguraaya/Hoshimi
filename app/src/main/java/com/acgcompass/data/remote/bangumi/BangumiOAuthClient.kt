@@ -4,8 +4,12 @@ import com.acgcompass.core.common.AppError
 import com.acgcompass.core.common.AppResult
 import com.acgcompass.core.common.asException
 import com.acgcompass.core.common.runCatchingApp
+import com.acgcompass.core.network.BangumiLoginCheck
 import com.acgcompass.core.network.HttpErrorMapper
+import com.acgcompass.core.network.LoginPkceResult
 import com.acgcompass.core.network.NetworkConstants
+import com.acgcompass.core.security.BangumiPkce
+import com.acgcompass.domain.auth.BangumiPkceProof
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
@@ -15,7 +19,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import retrofit2.Response
 
 /**
- * Bangumi OAuth2 授权码流程客户端。Bangumi 不支持 PKCE，必须提供 `client_id` 和 `client_secret`。
+ * Bangumi OAuth2 授权码流程客户端。Bangumi 官方文档没写 PKCE，必须提供 `client_id` 和 `client_secret`；
+ * 经登录中转服务登录时，PKCE 由中转服务核对（授权地址带 `code_challenge`，换令牌时交出 `code_verifier`）。
  * 应用凭据仅来自 BuildConfig，由本地或 CI 构建配置注入。
  *
  * 职责：
@@ -35,6 +40,7 @@ class BangumiOAuthClient @Inject constructor(
     @Named("bangumiDefaultClientSecret") private val defaultClientSecret: String,
     @Named("bangumiOAuthProxyBaseUrl") private val oauthProxyBaseUrl: String,
     private val relaySwitch: BangumiOAuthRelaySwitch,
+    private val loginCheck: BangumiLoginCheck = BangumiLoginCheck(),
 ) {
 
     /** 一键登录现在能不能用：有 App ID，并且（中转服务可用且用户允许）或者构建带了密钥。 */
@@ -57,10 +63,14 @@ class BangumiOAuthClient @Inject constructor(
     suspend fun canRefresh(): Boolean =
         defaultClientId.isNotBlank() && (proxyUrl(relaySwitch.current()) != null || defaultClientSecret.isNotBlank())
 
-    /** 一次授权请求的非敏感产物：授权 URL + 防 CSRF `state`（调用方在回调时校验）。 */
+    /**
+     * 一次授权请求：授权 URL + 防 CSRF `state`（调用方在回调时校验）。经登录中转服务时还有 PKCE 的 [codeVerifier]，
+     * 只放在内存里，换令牌时交出。
+     */
     data class AuthorizationRequest(
         val authorizeUrl: String,
         val state: String,
+        val codeVerifier: String? = null,
     )
 
     /**
@@ -70,7 +80,10 @@ class BangumiOAuthClient @Inject constructor(
      * @return [AppResult.Success] 携带 [AuthorizationRequest]；未配置 App ID 时
      *   [AppResult.Failure] 携带 [AppError.Unauthorized]（引导用户到设置页填写）。
      */
-    suspend fun buildAuthorizeUrl(state: String): AppResult<AuthorizationRequest> = runCatchingApp {
+    suspend fun buildAuthorizeUrl(
+        state: String,
+        codeVerifier: String = BangumiPkce.newCodeVerifier(),
+    ): AppResult<AuthorizationRequest> = runCatchingApp {
         val clientId = requireClientId()
         val relay = proxyUrl(relaySwitch.current())
         if (relay == null && defaultClientSecret.isBlank()) {
@@ -79,28 +92,51 @@ class BangumiOAuthClient @Inject constructor(
                 nextStep = "在「设置 → 数据源 → Bangumi」打开「经登录中转服务登录」，或改用手动填 Token",
             ).asException()
         }
-        val url = (relay ?: NetworkConstants.BANGUMI_OAUTH_BASE_URL.toHttpUrl()).newBuilder()
+        val builder = (relay ?: NetworkConstants.BANGUMI_OAUTH_BASE_URL.toHttpUrl()).newBuilder()
             .addPathSegment("authorize")
             .addQueryParameter("client_id", clientId)
             .addQueryParameter("response_type", "code")
             .addQueryParameter("redirect_uri", NetworkConstants.BANGUMI_OAUTH_REDIRECT_URI)
             .addQueryParameter("state", state)
-            .build()
-            .toString()
-        AuthorizationRequest(authorizeUrl = url, state = state)
+        // PKCE 只交给登录中转服务核对；直连 Bangumi 时不带（官方没说支持）。
+        val verifier = codeVerifier.takeIf { relay != null }
+        if (verifier != null) {
+            builder
+                .addQueryParameter("code_challenge", BangumiPkce.codeChallengeS256(verifier))
+                .addQueryParameter("code_challenge_method", "S256")
+        }
+        AuthorizationRequest(authorizeUrl = builder.build().toString(), state = state, codeVerifier = verifier)
     }
 
-    /** 用授权码换取 token（`grant_type=authorization_code`）。 */
-    suspend fun exchangeCode(code: String, state: String): AppResult<BangumiTokenResponseDto> = runCatchingApp {
+    /**
+     * 用授权码换取 token（`grant_type=authorization_code`）。[pkce] 只在经登录中转服务、且回跳地址带了绑定值时交出；
+     * 没有就按旧方式换（中转服务还没要求 PKCE 时照样能登录）。
+     */
+    suspend fun exchangeCode(
+        code: String,
+        state: String,
+        pkce: BangumiPkceProof? = null,
+    ): AppResult<BangumiTokenResponseDto> = runCatchingApp {
         val relayOn = relaySwitch.current()
-        oauthApi.exchangeCode(
+        val viaRelay = proxyUrl(relayOn) != null
+        val proof = pkce?.takeIf { viaRelay }
+        val response = oauthApi.exchangeCode(
             endpoint = tokenEndpoint(relayOn),
             clientId = requireClientId(),
             clientSecret = configuredClientSecret(relayOn),
             code = code,
             redirectUri = NetworkConstants.BANGUMI_OAUTH_REDIRECT_URI,
             state = state,
-        ).tokenOrThrow()
+            codeVerifier = proof?.codeVerifier,
+            pkceBinding = proof?.binding,
+        )
+        response.tokenOrThrow().also {
+            loginCheck.last = if (viaRelay) {
+                LoginPkceResult.fromHeader(response.headers()[PKCE_RESULT_HEADER])
+            } else {
+                LoginPkceResult.DIRECT
+            }
+        }
     }
 
     /** 用 Refresh Token 续期 Access Token（`grant_type=refresh_token`）。 */
@@ -136,6 +172,11 @@ class BangumiOAuthClient @Inject constructor(
     }
 
     private fun proxyUrl(relayOn: Boolean): HttpUrl? = configuredRelay?.takeIf { relayOn }
+
+    private companion object {
+        /** 登录中转服务在令牌响应里回报 PKCE 核对结果的响应头。 */
+        const val PKCE_RESULT_HEADER = "x-hoshimi-pkce"
+    }
 }
 
 /**

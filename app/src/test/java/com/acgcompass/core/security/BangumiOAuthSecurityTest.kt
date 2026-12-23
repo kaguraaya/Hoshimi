@@ -1,6 +1,8 @@
 package com.acgcompass.core.security
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,5 +62,36 @@ class BangumiOAuthSecurityTest {
         assertTrue(first.length >= 43)
         assertTrue(first.matches(Regex("[A-Za-z0-9_-]+")))
         assertFalse(first == second)
+    }
+
+    @Test
+    fun `S256 challenge matches the RFC 7636 example`() {
+        // RFC 7636 附录 B 的示例值。
+        assertEquals(
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            BangumiPkce.codeChallengeS256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+        )
+    }
+
+    @Test
+    fun `code verifier is 43 url safe characters and fresh every time`() {
+        val first = BangumiPkce.newCodeVerifier()
+        val second = BangumiPkce.newCodeVerifier()
+        assertEquals(43, first.length)
+        assertTrue(first.matches(Regex("[A-Za-z0-9_-]{43}")))
+        assertFalse(first == second)
+        assertEquals(43, BangumiPkce.codeChallengeS256(first).length)
+    }
+
+    @Test
+    fun `pkce binding accepts only expiry dot signature`() {
+        val mac = "A".repeat(43)
+        assertEquals("1766480000.$mac", BangumiPkce.bindingOrNull("1766480000.$mac"))
+        assertNull(BangumiPkce.bindingOrNull(null))
+        assertNull(BangumiPkce.bindingOrNull(""))
+        assertNull(BangumiPkce.bindingOrNull("1766480000.${"A".repeat(42)}"))
+        assertNull(BangumiPkce.bindingOrNull("176648000.$mac"))
+        assertNull(BangumiPkce.bindingOrNull("1766480000.$mac&x=1"))
+        assertNull(BangumiPkce.bindingOrNull("1766480000.${"A".repeat(42)}="))
     }
 }
