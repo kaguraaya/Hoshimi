@@ -51,11 +51,30 @@ class BangumiSyncResilienceTest {
     }
 
     @Test
-    fun networkFailureMentionsApiRoute() {
-        val hinted = AppError.Network(cause = "请求超时").withBangumiApiHint()
-        assertTrue(hinted.cause.contains("请求超时"))
+    fun connectionFailureMentionsApiRoute() {
+        val hinted = AppError.Network(cause = "无法连接到服务器，请检查网络").withBangumiApiHint()
+        assertTrue(hinted.cause.contains("无法连接到服务器"))
         assertTrue(hinted.cause.contains("API 地址"))
         val auth = AppError.Unauthorized()
         assertEquals(auth, auth.withBangumiApiHint())
+        assertEquals(auth, auth.withBangumiApiHint(viaRelay = true))
+    }
+
+    @Test
+    fun timeoutSaysBangumiIsSlowBeforeSuggestingAnotherAddress() {
+        val hinted = AppError.Network(cause = "请求超时").withBangumiApiHint()
+        assertTrue(hinted.cause.contains("请求超时"))
+        assertTrue(hinted.cause.contains("回得太慢"))
+        assertFalse(hinted.cause.contains("无法连接"))
+        assertTrue(hinted.nextStep.startsWith("稍后再同步"))
+        assertTrue(hinted.nextStep.contains("API 地址"))
+    }
+
+    @Test
+    fun relayFailureDoesNotSuggestChangingTheApiAddress() {
+        val hinted = AppError.Network(cause = "请求超时").withBangumiApiHint(viaRelay = true)
+        assertTrue(hinted.cause.contains("经登录中转"))
+        assertTrue(hinted.cause.contains("和 API 地址设置无关"))
+        assertFalse(hinted.nextStep.contains("API 地址"))
     }
 }

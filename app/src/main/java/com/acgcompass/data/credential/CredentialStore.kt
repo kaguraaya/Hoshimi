@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * 凭据存储契约：本地、加密、按来源隔离。
  *
- * 实现基于 `EncryptedSharedPreferences`（AES256-GCM，MasterKey 由 Android Keystore 保护）。
+ * 实现直接用 Android Keystore 里的 AES-256-GCM 密钥加密（0.57.0 及更早的版本用 `EncryptedSharedPreferences`，首次打开时迁移）。
  *
  * **安全不变式（CRITICAL）**：
  * - 明文凭据**绝不**写入 Room、DataStore、默认备份或日志。
@@ -57,4 +57,10 @@ interface CredentialStore {
      * 默认备份不含凭据；仅当用户显式选择导出并二次确认时调用。输出不含任何完整明文。
      */
     suspend fun exportRedacted(): RedactedCredentials
+
+    /**
+     * 本机保存的凭据丢了（旧文件迁移失败、加密密钥被系统清掉等）且还没提示过用户时返回 true，并清掉标记。
+     * 默认不做事，测试替身不用实现。
+     */
+    suspend fun takeLostNotice(): Boolean = false
 }

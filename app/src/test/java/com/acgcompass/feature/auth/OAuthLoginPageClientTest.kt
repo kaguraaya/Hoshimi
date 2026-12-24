@@ -20,6 +20,7 @@ import org.robolectric.annotation.Config
 class OAuthLoginPageClientTest {
     private val slow = mutableListOf<Boolean>()
     private val errors = mutableListOf<String?>()
+    private var rendererGone = 0
 
     private val client = OAuthLoginPageClient(
         authorizeUrl = "https://bgm.tv/oauth/authorize",
@@ -30,6 +31,7 @@ class OAuthLoginPageClientTest {
             onRedirect = {},
             onPageRequest = {},
             onPageResult = { _, _, _ -> },
+            onRendererGone = { rendererGone++ },
         ),
         onError = { errors += it },
         onNotice = {},
@@ -79,6 +81,21 @@ class OAuthLoginPageClientTest {
         assertEquals(view.posted, view.removed)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31))
         assertTrue(slow.isEmpty())
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun rendererCrashIsHandledWithoutTakingTheAppDown() {
+        val view = attachedWebView()
+        client.open(view)
+
+        val handled = client.onRenderProcessGone(view, null)
+
+        assertTrue(handled)
+        assertEquals(1, rendererGone)
+        assertEquals(0, client.pendingChecks)
+        assertEquals(null, view.parent)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31))
         assertTrue(errors.isEmpty())
     }
 }

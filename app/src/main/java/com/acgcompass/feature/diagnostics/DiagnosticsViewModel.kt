@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.acgcompass.BuildConfig
 import com.acgcompass.core.common.CrashLog
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.core.network.BangumiLoginCheck
 import com.acgcompass.core.network.NetworkActivityRecorder
 import com.acgcompass.data.taste.TasteEngine
 import com.acgcompass.data.taste.TasteSnapshotStore
@@ -35,6 +36,7 @@ class DiagnosticsViewModel @Inject constructor(
     private val network: NetworkActivityRecorder,
     private val tasteEngine: TasteEngine,
     private val snapshots: TasteSnapshotStore,
+    private val loginCheck: BangumiLoginCheck,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(DiagnosticsUiState())
     val state: StateFlow<DiagnosticsUiState> = mutableState.asStateFlow()
@@ -77,5 +79,6 @@ class DiagnosticsViewModel @Inject constructor(
         stops = runCatchingCancellable { tasks.observeRecentStops().first() }.getOrDefault(emptyList()),
         crashes = CrashLog.entries(),
         taste = tasteStats(tasteEngine, snapshots),
+        loginCheck = loginCheck.last?.label,
     )
 }

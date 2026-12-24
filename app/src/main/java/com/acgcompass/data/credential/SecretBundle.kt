@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
  *
  * **安全约束**：该类承载明文凭据，**绝不**可写入 Room、DataStore、
  * 默认备份或日志。它仅在 `CredentialStore.put` / `get` 时于内存中存在，落盘时一律由
- * EncryptedSharedPreferences（AES256-GCM，Keystore 保护）加密。对外展示一律使用
+ * Android Keystore 里的 AES-256-GCM 密钥加密。对外展示一律使用
  * [RedactedSecret] / [RedactedCredentials] 脱敏形式。
  *
  * 使用 [kotlinx.serialization] 进行序列化，仅用于写入**加密**存储（密文），不用于明文持久化。

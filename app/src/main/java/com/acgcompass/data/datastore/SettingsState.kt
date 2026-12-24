@@ -31,7 +31,7 @@ enum class ThemeMode {
  * 非敏感设置和开关的聚合快照。
  *
  * 仅承载布尔开关与主题等本地偏好，**绝不包含**任何凭据 / key / token，
- * 凭据由 `CredentialStore`（EncryptedSharedPreferences + Keystore）单独管理。
+ * 凭据由 `CredentialStore`（Android Keystore 加密）单独管理。
  *
  * @property allowAiAnalyzeReviews 是否允许把短评发给 AI。默认关闭，AI 功能未配置时保持关闭。
  * @property recordTimeMachineSnapshots 是否记录本地时光机快照。

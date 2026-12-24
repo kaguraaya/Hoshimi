@@ -9,7 +9,9 @@ import com.acgcompass.core.network.NetworkActivityRecorder
 import com.acgcompass.core.network.NetworkOutcome
 import com.acgcompass.core.network.webPageEvent
 import com.acgcompass.core.security.BangumiOAuthSecurity
+import com.acgcompass.core.security.BangumiPkce
 import com.acgcompass.domain.auth.BangumiOAuthRepository
+import com.acgcompass.domain.auth.BangumiPkceProof
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +75,9 @@ class BangumiOAuthViewModel @Inject constructor(
     /** 本次授权请求的 `state`，用于回调校验（防 CSRF）。 */
     private var expectedState: String? = null
 
+    /** 本次授权请求的 PKCE 校验码（只在经登录中转服务时有），换令牌时交出。 */
+    private var codeVerifier: String? = null
+
     /** 防止 WebView 重复回调导致多次换取。 */
     private var handlingCode = false
     private var lastAuthorizeUrl: String? = null
@@ -89,6 +94,7 @@ class BangumiOAuthViewModel @Inject constructor(
             when (val result = oauthRepository.buildAuthorization(BangumiOAuthSecurity.newState())) {
                 is AppResult.Success -> {
                     expectedState = result.data.state
+                    codeVerifier = result.data.codeVerifier
                     lastAuthorizeUrl = result.data.authorizeUrl
                     _uiState.value = BangumiOAuthUiState.Authorizing(result.data.authorizeUrl)
                 }
@@ -129,6 +135,7 @@ class BangumiOAuthViewModel @Inject constructor(
         val error = uri?.getQueryParameter("error")
         val code = uri?.getQueryParameter("code")
         val returnedState = uri?.getQueryParameter("state")
+        val pkceBinding = BangumiPkce.bindingOrNull(uri?.getQueryParameter(PKCE_BINDING_PARAM))
 
         if (!error.isNullOrBlank()) {
             _uiState.value = BangumiOAuthUiState.Error(
@@ -153,10 +160,13 @@ class BangumiOAuthViewModel @Inject constructor(
             return
         }
         expectedState = null
+        // 回跳地址带了中转服务的绑定值才交出校验码；没带（旧版中转服务）就按旧方式换令牌。
+        val pkce = codeVerifier?.let { verifier -> pkceBinding?.let { BangumiPkceProof(verifier, it) } }
+        codeVerifier = null
 
         _uiState.value = BangumiOAuthUiState.Exchanging
         viewModelScope.launch {
-            when (val result = oauthRepository.exchangeCodeAndPersist(code, requireNotNull(verifiedState))) {
+            when (val result = oauthRepository.exchangeCodeAndPersist(code, requireNotNull(verifiedState), pkce)) {
                 is AppResult.Success -> {
                     _uiState.value = BangumiOAuthUiState.Success
                 }
@@ -169,5 +179,10 @@ class BangumiOAuthViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        /** 登录中转服务附在回跳地址上的 PKCE 绑定值参数名。 */
+        const val PKCE_BINDING_PARAM = "hoshimi_pkce"
     }
 }

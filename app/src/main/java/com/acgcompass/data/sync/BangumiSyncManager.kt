@@ -9,7 +9,9 @@ import com.acgcompass.data.credential.CredentialStore
 import com.acgcompass.data.credential.SourceId as CredentialSourceId
 import com.acgcompass.data.datastore.BangumiSyncMark
 import com.acgcompass.data.datastore.BangumiSyncPrefs
+import com.acgcompass.data.datastore.BangumiTokenRoute
 import com.acgcompass.data.datastore.SettingsDataStore
+import com.acgcompass.data.datastore.bangumiTokenRoute
 import com.acgcompass.data.datastore.personalSyncBlocker
 import com.acgcompass.data.local.dao.UserCollectionDao
 import com.acgcompass.data.local.dao.WorkDao
@@ -153,7 +155,10 @@ class BangumiSyncManager @Inject constructor(
             is AppResult.Failure -> {
                 // 登录了却因为网络或 API 地址同步不了：经登录中转能解决时，问用户要不要开启。
                 runCatchingCancellable { relayOffers.onSyncFailed(raw.error) }
-                AppResult.Failure(raw.error.withBangumiApiHint())
+                val viaRelay = runCatchingCancellable {
+                    settingsDataStore.settings.first().bangumiTokenRoute() == BangumiTokenRoute.RELAY
+                }.getOrDefault(false)
+                AppResult.Failure(raw.error.withBangumiApiHint(viaRelay))
             }
             is AppResult.Success -> raw
         }

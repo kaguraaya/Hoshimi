@@ -80,8 +80,8 @@ android {
         applicationId = "com.kaguraaya.hoshimi"
         minSdk = 26
         targetSdk = 34
-        versionCode = 103
-        versionName = "0.57.0"
+        versionCode = 104
+        versionName = "0.58.0"
 
         // 可选：用不同的包名 / 版本后缀出包（例如手头没有正式签名、想与已安装的正式版并存时）：
         //   ./gradlew assembleRelease -Phoshimi.applicationIdSuffix=.preview -Phoshimi.versionNameSuffix=-preview
@@ -271,6 +271,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
+    // 只用来读出 0.57.0 及更早版本保存的凭据并迁移；迁移代码删掉时一起去掉。
     implementation(libs.androidx.security.crypto)
 
     // Network / serialization

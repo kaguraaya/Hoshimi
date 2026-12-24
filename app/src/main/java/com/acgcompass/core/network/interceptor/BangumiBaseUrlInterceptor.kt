@@ -87,7 +87,11 @@ class BangumiBaseUrlInterceptor(
      * 也不会把中转的 404 误当成「这部没收藏」。
      */
     private fun proceedViaRelay(chain: Interceptor.Chain, request: Request, relay: HttpUrl): Response {
-        val response = chain.proceed(request.newBuilder().url(BangumiSyncRelay.rewrite(relay, request.url)).build())
+        val relayed = request.newBuilder()
+            .url(BangumiSyncRelay.rewrite(relay, request.url))
+            .tag(BangumiSyncRelay.Relayed::class.java, BangumiSyncRelay.Relayed)
+            .build()
+        val response = chain.proceed(relayed)
         val source = response.header(BangumiSyncRelay.SOURCE_HEADER)
         if (response.isSuccessful || BangumiSyncRelay.isUpstreamResponse(source)) return response
         val errorCode = runCatchingCancellable { response.peekBody(ERROR_PEEK_BYTES).string() }.getOrNull()

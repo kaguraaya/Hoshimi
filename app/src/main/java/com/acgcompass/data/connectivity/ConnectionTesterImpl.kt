@@ -22,6 +22,9 @@ import com.acgcompass.data.remote.vndb.VndbRemoteDataSource
 import com.acgcompass.domain.connectivity.ConnectionTarget
 import com.acgcompass.domain.connectivity.ConnectionTestResult
 import com.acgcompass.domain.connectivity.ConnectionTester
+import com.acgcompass.domain.connectivity.NetworkCapabilityChecker
+import com.acgcompass.domain.connectivity.NetworkCheckItem
+import com.acgcompass.domain.connectivity.NetworkCheckState
 import com.acgcompass.domain.model.WorkMatch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,6 +44,7 @@ class ConnectionTesterImpl @Inject constructor(
     private val aiRegistry: AiProviderRegistry,
     private val aiSelector: AiProviderSelector,
     private val settingsDataStore: SettingsDataStore,
+    private val networkChecker: NetworkCapabilityChecker,
 ) : ConnectionTester {
 
     override suspend fun test(target: ConnectionTarget): ConnectionTestResult {
@@ -128,28 +132,24 @@ class ConnectionTesterImpl @Inject constructor(
         }
         val lines = mutableListOf("当前地址：$addressType（${currentUrl.ifBlank { "?" }}）")
 
+        // 先用最轻的请求（取一个条目的资料，强制走网络）判断地址能不能连上；搜索接口在 Bangumi 忙的时候
+        // 会慢上十几秒，用它判断「连不上」会把「只是慢」也算成失败。
+        val reach = runCatchingCancellable { networkChecker.check(NetworkCheckItem.PUBLIC) }.getOrNull()
+        if (reach?.state != NetworkCheckState.OK) {
+            return bangumiPublicFailure(
+                lines = lines,
+                message = "✗ 地址连不上：${reach?.detail ?: "检测没有完成"}",
+                official = official,
+                docUrl = docUrl,
+            )
+        }
+        lines += "✓ 地址能连上（${reach.detail}）"
         val search = withTimeoutOrNull(TIMEOUT_MS) {
             runCatchingCancellable { bangumi.searchSubjects(keyword = PROBE_KEYWORD, limit = 1) }
                 .getOrElse { AppResult.Failure(AppError.Network()) }
         }
-        return when (search) {
-            null -> bangumiPublicFailure(
-                lines = lines,
-                message = "✗ 地址不可访问 / 公共搜索：超时（>$TIMEOUT_SECONDS s）",
-                official = official,
-                docUrl = docUrl,
-            )
-            is AppResult.Failure -> bangumiPublicFailure(
-                lines = lines,
-                message = "✗ 公共搜索失败：${search.error.cause}",
-                official = official,
-                docUrl = docUrl,
-            )
-            is AppResult.Success -> {
-                lines += "✓ 地址可访问，公共搜索可用"
-                testBangumiPersonal(configured, settings?.bangumiTokenRoute(), lines, docUrl)
-            }
-        }
+        lines += bangumiSearchLine(search)
+        return testBangumiPersonal(configured, settings?.bangumiTokenRoute(), lines, docUrl)
     }
 
     private fun bangumiPublicFailure(
@@ -177,23 +177,25 @@ class ConnectionTesterImpl @Inject constructor(
                 lines += "· 这个地址不会把登录凭据转给 Bangumi，个人同步经它用不了（只测了公共搜索）。"
             route == null || route == BangumiTokenRoute.NOT_CONSENTED ->
                 lines += "· 非官方地址未确认 Token 风险：个人 Token 不会发送（仅公共搜索）。如需个人同步请在下方确认。"
-            else -> appendBangumiPersonalProbe(lines)
+            else -> appendBangumiPersonalProbe(lines, viaRelay = route == BangumiTokenRoute.RELAY)
         }
         return ConnectionTestResult(true, lines.joinToString("\n"), docUrl)
     }
 
-    private suspend fun appendBangumiPersonalProbe(lines: MutableList<String>) {
-        when (val me = withTimeoutOrNull(TIMEOUT_MS) { bangumi.getMe() }) {
-            null -> lines += "✗ 用户信息：超时"
+    private suspend fun appendBangumiPersonalProbe(lines: MutableList<String>, viaRelay: Boolean) {
+        // 经登录中转时中转服务还要再等 Bangumi，单个请求最多等 35 秒，这里跟着放宽。
+        val wait = if (viaRelay) RELAY_PROBE_TIMEOUT_MS else TIMEOUT_MS
+        when (val me = withTimeoutOrNull(wait) { bangumi.getMe() }) {
+            null -> lines += personalTimeoutLine("用户信息", wait, viaRelay)
             is AppResult.Failure -> lines += "✗ Token / 用户信息：${me.error.cause}"
             is AppResult.Success -> {
                 val username = me.data.username.ifBlank { me.data.nickname }
                 lines += "✓ Token 有效，用户信息可读（@$username）"
-                val collections = withTimeoutOrNull(TIMEOUT_MS) {
+                val collections = withTimeoutOrNull(wait) {
                     bangumi.getUserCollections(username = username, limit = 1)
                 }
                 when (collections) {
-                    null -> lines += "✗ 收藏读取：超时"
+                    null -> lines += personalTimeoutLine("收藏读取", wait, viaRelay)
                     is AppResult.Failure -> lines += "✗ 收藏读取：${collections.error.cause}"
                     is AppResult.Success -> lines += "✓ 收藏可同步（云端约 ${collections.data.total} 条）"
                 }
@@ -230,7 +232,31 @@ class ConnectionTesterImpl @Inject constructor(
     private companion object {
         const val TIMEOUT_MS = 10_000L
         const val TIMEOUT_SECONDS = 10
+        const val RELAY_PROBE_TIMEOUT_MS = 40_000L
         const val PROBE_KEYWORD = "fate"
         val COMMUNITY_BANGUMI_URLS = setOf("https://bgmapi.anibt.net", "https://api.bangumi.one")
     }
 }
+
+/**
+ * 公共搜索那一行。地址已经确认能连上，所以搜索超时多半是 Bangumi 那边慢（它的搜索接口在忙的时候常要十几秒），
+ * 不算连接失败。
+ */
+internal fun bangumiSearchLine(search: AppResult<*>?): String = when {
+    search is AppResult.Success -> "✓ 公共搜索可用"
+    search == null || (search as? AppResult.Failure)?.error is AppError.Network ->
+        "△ 搜索这会儿很慢（10 秒没有结果）：多半是 Bangumi 那边忙，看详情、封面一般不受影响，稍后再试"
+    else -> "△ 搜索没成功：${(search as AppResult.Failure).error.cause}"
+}
+
+/** 个人请求等太久的那一行：经登录中转时说明多半是 Bangumi 官方接口慢，不是登录失效。 */
+internal fun personalTimeoutLine(what: String, waitedMillis: Long, viaRelay: Boolean): String {
+    val seconds = waitedMillis / MILLIS_PER_SECOND
+    return if (viaRelay) {
+        "✗ $what：等了 $seconds 秒没有结果。多半是 Bangumi 官方接口这会儿很慢，不是登录失效，稍后再试"
+    } else {
+        "✗ $what：超时（超过 $seconds 秒）"
+    }
+}
+
+private const val MILLIS_PER_SECOND = 1_000L

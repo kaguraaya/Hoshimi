@@ -18,6 +18,7 @@ import com.acgcompass.data.remote.bangumi.BangumiTokenResponseDto
 import com.acgcompass.data.sync.BangumiRelayOffers
 import com.acgcompass.domain.auth.BangumiAuthorization
 import com.acgcompass.domain.auth.BangumiOAuthRepository
+import com.acgcompass.domain.auth.BangumiPkceProof
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.NonCancellable
@@ -37,11 +38,11 @@ class BangumiOAuthRepositoryImpl @Inject constructor(
 
     override suspend fun buildAuthorization(state: String): AppResult<BangumiAuthorization> =
         oauthClient.buildAuthorizeUrl(state).map { request ->
-            BangumiAuthorization(request.authorizeUrl, request.state)
+            BangumiAuthorization(request.authorizeUrl, request.state, request.codeVerifier)
         }
 
-    override suspend fun exchangeCodeAndPersist(code: String, state: String): AppResult<Unit> =
-        when (val result = oauthClient.exchangeCode(code, state)) {
+    override suspend fun exchangeCodeAndPersist(code: String, state: String, pkce: BangumiPkceProof?): AppResult<Unit> =
+        when (val result = oauthClient.exchangeCode(code, state, pkce)) {
             is AppResult.Failure -> result
             // 令牌已经换到：保存令牌、启用 Bangumi、读账号信息要一起做完。在登录页按返回会取消这次协程，
             // 不能停在「存了令牌、Bangumi 还没启用」的半路。
@@ -57,12 +58,14 @@ class BangumiOAuthRepositoryImpl @Inject constructor(
         val settings = settingsDataStore.settings.first()
         val route = settings.bangumiTokenRoute()
         // 第三方反代、没同意转发或它不转发：登录凭据照常保存，只是先不读账号信息，并告诉用户个人同步为什么暂停。
+        val readsAccount = route.readsAccountOnLogin()
+        val accountError = if (readsAccount) fetchAndStoreUsername() else null
         val offerReason = when (route) {
             BangumiTokenRoute.RELAY -> {
-                fetchAndStoreUsername()?.let { settingsDataStore.setBangumiAuthNotice(relayLoginNotice(it)) }
+                accountError?.let { settingsDataStore.setBangumiAuthNotice(relayLoginNotice(it)) }
                 null
             }
-            BangumiTokenRoute.OFFICIAL, BangumiTokenRoute.PROXY_CONSENTED -> fetchAndStoreUsername()?.let { error ->
+            BangumiTokenRoute.OFFICIAL, BangumiTokenRoute.PROXY_CONSENTED -> accountError?.let { error ->
                 // 反代收下了凭据却没转给 Bangumi 时，这次请求已经把它记成「不转发」，按这个原因问。
                 val now = settingsDataStore.settings.first()
                 if (now.bangumiTokenRoute() == BangumiTokenRoute.NOT_FORWARDED) {
@@ -76,10 +79,20 @@ class BangumiOAuthRepositoryImpl @Inject constructor(
         }
         // 同步不了而经登录中转能解决时，弹出提示问要不要开启；不问的时候照旧用一句提示说明原因。
         if (relayOffers.onLoggedIn(offerReason)) return
+        showLoginNotice(route, accountRead = readsAccount && accountError == null)
+    }
+
+    /** 不弹「要不要开启中转」时，在底部用一句话说明登录结果。 */
+    private suspend fun showLoginNotice(route: BangumiTokenRoute, accountRead: Boolean) {
         when (route) {
             BangumiTokenRoute.NOT_CONSENTED -> settingsDataStore.setBangumiAuthNotice(LOGGED_IN_BUT_WITHHELD)
             BangumiTokenRoute.NOT_FORWARDED -> settingsDataStore.setBangumiAuthNotice(LOGGED_IN_NOT_FORWARDED)
-            else -> Unit
+            // 账号信息读到了：和上面几种情况一样在底部提示一句，告诉用户登录成功、用的是哪个账号。
+            else -> if (accountRead) {
+                val name = settingsDataStore.bangumiUsername.first()
+                val viaRelay = route == BangumiTokenRoute.RELAY
+                settingsDataStore.setBangumiAuthNotice(bangumiLoggedInNotice(name, viaRelay))
+            }
         }
     }
 
@@ -123,4 +136,14 @@ class BangumiOAuthRepositoryImpl @Inject constructor(
         const val LOGGED_IN_NOT_FORWARDED = "已登录 Bangumi。现在用的社区 API 不会把登录凭据转给 Bangumi，" +
             "所以收藏同步先暂停；能直连官方地址时切回官方即可同步。搜索、评分、口味画像和推荐都不受影响。"
     }
+}
+
+/** 登录时会去读账号信息的几条路线（其余路线不把凭据发出去）。 */
+private fun BangumiTokenRoute.readsAccountOnLogin(): Boolean =
+    this == BangumiTokenRoute.RELAY || this == BangumiTokenRoute.OFFICIAL || this == BangumiTokenRoute.PROXY_CONSENTED
+
+/** 登录成功、账号信息也读到时底部提示的一句话；经登录中转同步时顺带说明收藏走哪条路。 */
+internal fun bangumiLoggedInNotice(username: String?, viaRelay: Boolean): String {
+    val who = username?.takeIf { it.isNotBlank() }?.let { "已登录 Bangumi（$it）" } ?: "已登录 Bangumi"
+    return if (viaRelay) "$who，收藏会经登录中转同步。" else "$who。"
 }

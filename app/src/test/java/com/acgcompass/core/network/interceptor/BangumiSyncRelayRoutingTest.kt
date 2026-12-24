@@ -60,6 +60,20 @@ class BangumiSyncRelayRoutingTest {
     }
 
     @Test
+    fun relayedRequestsWaitLongerThanOtherRequests() {
+        relay.enqueue(MockResponse().setBody("{}"))
+        api.enqueue(MockResponse().setBody("{}"))
+        val readTimeouts = CopyOnWriteArrayList<Int>()
+
+        val client = client(readTimeouts = readTimeouts)
+        client.call("/v0/me")
+        client.call("/v0/subjects/8")
+
+        val expected = listOf(BangumiSyncRelay.READ_TIMEOUT_MILLIS, TimeoutInterceptor.DEFAULT_TIMEOUT_MILLIS)
+        assertEquals(expected, readTimeouts)
+    }
+
+    @Test
     fun collectionQueryIsKept() {
         relay.enqueue(MockResponse().setBody("{}"))
 
@@ -198,7 +212,11 @@ class BangumiSyncRelayRoutingTest {
         .setHeader("Content-Type", "application/json")
         .setBody("{\"error\":\"$error\"}")
 
-    private fun client(token: String? = "secret", relayOn: Boolean = true): OkHttpClient {
+    private fun client(
+        token: String? = "secret",
+        relayOn: Boolean = true,
+        readTimeouts: MutableList<Int>? = null,
+    ): OkHttpClient {
         val credentials = object : NetworkCredentialProvider {
             override suspend fun get(source: NetworkSource): NetworkCredential? =
                 token?.let { NetworkCredential(token = it) }
@@ -219,10 +237,17 @@ class BangumiSyncRelayRoutingTest {
                 syncRelayBaseUrl = relay.url("/sync/").toString().takeIf { relayOn },
             )
         }
-        return OkHttpClient.Builder()
+        val builder = OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor(credentials, bangumiOfficialHost = "api.bgm.tv"))
             .addInterceptor(BangumiBaseUrlInterceptor(config))
-            .build()
+        if (readTimeouts != null) {
+            builder.addInterceptor(TimeoutInterceptor())
+            builder.addInterceptor { chain ->
+                readTimeouts += chain.readTimeoutMillis()
+                chain.proceed(chain.request())
+            }
+        }
+        return builder.build()
     }
 
     private fun OkHttpClient.call(path: String, method: String = "GET"): Int {

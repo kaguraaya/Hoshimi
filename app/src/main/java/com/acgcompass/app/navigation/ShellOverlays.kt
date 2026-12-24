@@ -32,14 +32,20 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun OnboardingGate(shouldShow: Boolean, currentRoute: String?, navController: NavHostController) {
-    LaunchedEffect(shouldShow) {
-        if (shouldShow && currentRoute != AppDestination.Onboarding.route) {
+    // 数据库还在自检时 NavHost 还没放出来、导航图没设置，这时跳转会直接崩溃；等首页出现（currentRoute 有值）再跳。
+    val graphReady = currentRoute != null
+    LaunchedEffect(shouldShow, graphReady) {
+        if (shouldOpenOnboarding(shouldShow, currentRoute)) {
             navController.navigate(AppDestination.Onboarding.route) {
                 launchSingleTop = true
             }
         }
     }
 }
+
+/** 要不要现在跳到引导页：需要引导、导航图已经就绪（有当前页面）、并且不在引导页上。 */
+internal fun shouldOpenOnboarding(shouldShow: Boolean, currentRoute: String?): Boolean =
+    shouldShow && currentRoute != null && currentRoute != AppDestination.Onboarding.route
 
 /**
  * 数据库还在打开 / 自检时不放页面（页面一进来就读数据库），只画页面底色；打不开时整个界面换成安全模式。

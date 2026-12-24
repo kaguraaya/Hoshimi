@@ -1,5 +1,6 @@
 package com.acgcompass.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
     lateinit var databaseHealthMonitor: com.acgcompass.data.local.migration.DatabaseHealthMonitor
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        dropExternalExtras(intent)
         // 安装系统开屏（androidx core-splashscreen）——必须在 super.onCreate 之前。
         // 开屏动效（八芒星旋转 + 淡入放大）由 Theme.Hoshimi.Splash 的 windowSplashScreenAnimatedIcon
         // （@drawable/avd_splash）在**系统冷启动窗口**内直接播放，不再用 Compose 手写覆盖层——从根上
@@ -85,4 +87,17 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        dropExternalExtras(intent)
+        super.onNewIntent(intent)
+    }
+}
+
+/**
+ * 别的应用能打开这个导出的页面。导航库会照着 Intent 附加参数里的页面编号直接跳转（例如登录页）并带入页面参数，
+ * 所以启动时把附加参数全部丢掉，只留动作和链接地址：应用自己的入口（桌面图标、口味码链接）都不靠附加参数。
+ */
+internal fun dropExternalExtras(intent: Intent?) {
+    intent?.replaceExtras(null as Bundle?)
 }

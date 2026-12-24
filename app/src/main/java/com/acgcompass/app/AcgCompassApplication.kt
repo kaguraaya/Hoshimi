@@ -80,6 +80,8 @@ class AcgCompassApplication : Application(), Configuration.Provider, ImageLoader
 
     @Inject lateinit var bangumiTokenRefresher: Lazy<BangumiTokenRefresher>
 
+    @Inject lateinit var credentialStore: Lazy<com.acgcompass.data.credential.CredentialStore>
+
     @Inject lateinit var tagClassificationController: Lazy<TagClassificationController>
 
     @Inject lateinit var tasteProfileValidationScheduler: Lazy<TasteProfileValidationScheduler>
@@ -243,6 +245,12 @@ class AcgCompassApplication : Application(), Configuration.Provider, ImageLoader
             tagClassificationController.get()
             // 待补池里还没同步到 Bangumi 的作品继续推送「想看」。
             runCatchingCancellable { bangumiWishSync.get().resumeOnStartup() }
+            // 本机保存的凭据没能迁移到新的加密方式（或加密密钥被系统清掉）：提示一次重新登录、重新填 Key。
+            runCatchingCancellable {
+                if (credentialStore.get().takeLostNotice()) {
+                    settingsDataStore.setBangumiAuthNotice(CREDENTIALS_LOST_NOTICE)
+                }
+            }
             // Bangumi OAuth token 启动期自动续期（best-effort，静默；无 refresh_token 时跳过）。
             runCatchingCancellable { bangumiTokenRefresher.get().refreshIfNeeded() }
             // 本地改了还没推到 Bangumi 的收藏继续推送；清理超过保留期的回收站记录。
@@ -254,5 +262,9 @@ class AcgCompassApplication : Application(), Configuration.Provider, ImageLoader
     companion object {
         /** Hard safety ceiling; the user-selected space policy is enforced by [CacheRepository]. */
         const val MAX_MANAGED_IMAGE_CACHE_BYTES: Long = 5_120L * 1024 * 1024
+
+        /** 凭据丢失时的一次性提示（底部提示条，尽量短）。 */
+        const val CREDENTIALS_LOST_NOTICE: String =
+            "本机保存的登录凭据和 API Key 没能读出来，已清除：请重新登录 Bangumi，AI 的 Key 也要重新填写"
     }
 }

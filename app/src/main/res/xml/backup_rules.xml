@@ -9,6 +9,9 @@
 <full-backup-content>
     <exclude
         domain="sharedpref"
+        path="hoshimi_credentials_v2.xml" />
+    <exclude
+        domain="sharedpref"
         path="acg_compass_credentials.xml" />
     <exclude
         domain="root"

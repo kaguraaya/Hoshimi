@@ -1,6 +1,8 @@
 package com.acgcompass.data.backup
 
 import com.acgcompass.architecture.findAppRoot
+import com.acgcompass.data.credential.CredentialStoreImpl
+import com.acgcompass.data.credential.EncryptedPrefsLegacySource
 import com.acgcompass.data.local.AcgCompassDatabase
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainAll
@@ -14,7 +16,12 @@ import org.w3c.dom.Element
  */
 class BackupRulesTest : StringSpec({
     val xmlDir = findAppRoot().resolve("src/main/res/xml")
-    val required = listOf("sharedpref:acg_compass_credentials.xml", "root:app_webview/")
+    // 新旧两个凭据文件都排除（旧文件迁移后会删掉，但迁移失败时会留着）。
+    val required = listOf(
+        "sharedpref:${CredentialStoreImpl.PREFS_FILE_NAME}.xml",
+        "sharedpref:${EncryptedPrefsLegacySource.FILE_NAME}.xml",
+        "root:app_webview/",
+    )
 
     fun excludes(parent: Element): List<String> {
         val nodes = parent.getElementsByTagName("exclude")
