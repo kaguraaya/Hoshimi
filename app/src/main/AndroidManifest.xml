@@ -5,6 +5,9 @@
     <!-- Network access is required for end-side direct calls to user-configured third-party APIs. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 应用内更新：把从本项目 GitHub 发布页下载、核对过的新版本交给系统安装器。 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:name=".app.AcgCompassApplication"
@@ -35,6 +38,11 @@
                 <data android:scheme="hoshimi" android:host="taste" />
             </intent-filter>
         </activity>
+
+        <!-- 系统安装器回报更新结果；不导出，只有本应用交给系统的 PendingIntent 能发进来。 -->
+        <receiver
+            android:name=".data.update.UpdateInstallReceiver"
+            android:exported="false" />
 
         <!-- Application 自带 WorkManager Configuration（Hilt WorkerFactory），移除默认初始化器。 -->
         <provider

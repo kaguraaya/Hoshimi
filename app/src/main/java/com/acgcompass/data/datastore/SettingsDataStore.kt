@@ -346,6 +346,33 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[SettingsKeys.SEARCH_HISTORY_ENABLED] = enabled }
     }
 
+    /** 打开应用时检查新版本（默认开）。 */
+    val appUpdateAutoCheck: Flow<Boolean> = dataStore.data.map { it[SettingsKeys.APP_UPDATE_AUTO_CHECK] ?: true }
+
+    suspend fun setAppUpdateAutoCheck(enabled: Boolean) {
+        dataStore.edit { it[SettingsKeys.APP_UPDATE_AUTO_CHECK] = enabled }
+    }
+
+    /** 用户选了「跳过这个版本」的发布标签；出了更新的版本才再提示。 */
+    val appUpdateSkippedTag: Flow<String?> = dataStore.data.map { it[SettingsKeys.APP_UPDATE_SKIPPED_TAG] }
+
+    suspend fun setAppUpdateSkippedTag(tag: String) {
+        dataStore.edit { it[SettingsKeys.APP_UPDATE_SKIPPED_TAG] = tag }
+    }
+
+    /** 上次检查新版本的时间（毫秒）和一句话结果。 */
+    val appUpdateLastCheck: Flow<Pair<Long, String>?> = dataStore.data.map { prefs ->
+        val at = prefs[SettingsKeys.APP_UPDATE_LAST_CHECK_AT] ?: return@map null
+        at to prefs[SettingsKeys.APP_UPDATE_LAST_RESULT].orEmpty()
+    }
+
+    suspend fun setAppUpdateLastCheck(at: Long, result: String) {
+        dataStore.edit {
+            it[SettingsKeys.APP_UPDATE_LAST_CHECK_AT] = at
+            it[SettingsKeys.APP_UPDATE_LAST_RESULT] = result
+        }
+    }
+
     /** 「补充作品库」已经按 Bangumi 排行补到第几名（下次从这里接着往后补）。 */
     val localPoolExpandOffset: Flow<Int> = dataStore.data.map { it[SettingsKeys.LOCAL_POOL_EXPAND_OFFSET] ?: 0 }
 

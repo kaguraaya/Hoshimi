@@ -11,6 +11,9 @@ import com.acgcompass.data.local.migration.DatabaseHealth
 import com.acgcompass.data.local.migration.DatabaseHealthMonitor
 import com.acgcompass.data.sync.AccountSwitchChoice
 import com.acgcompass.data.sync.BangumiSyncManager
+import com.acgcompass.data.update.AppUpdateManager
+import com.acgcompass.data.update.UpdateCandidate
+import com.acgcompass.data.update.UpdateState
 import com.acgcompass.domain.repository.TrashRepository
 import com.acgcompass.domain.undo.UndoController
 import com.acgcompass.domain.undo.UndoRequest
@@ -28,7 +31,7 @@ import kotlinx.coroutines.launch
  * 它们与具体页面无关，任何页面发起的移除都在这里显示撤销，任何入口触发的同步发现换账号都在这里询问；
  * 数据库打不开时整个界面换成安全模式，升级后疑似少了数据时在这里提示。
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList")
 @HiltViewModel
 class AppShellViewModel @Inject constructor(
     undoController: UndoController,
@@ -37,6 +40,7 @@ class AppShellViewModel @Inject constructor(
     private val syncManager: BangumiSyncManager,
     private val healthMonitor: DatabaseHealthMonitor,
     private val dataSafety: DataSafety,
+    private val appUpdate: AppUpdateManager,
 ) : ViewModel() {
 
     /** 数据库状态：检查中时不显示页面，打不开时显示安全模式。 */
@@ -66,6 +70,10 @@ class AppShellViewModel @Inject constructor(
     /** 等着问要不要经登录中转同步：现在为什么同步不了的一句话。 */
     val relayOffer: StateFlow<String?> = syncManager.relayOffer
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** 应用更新的进度和要不要弹提示框（见 [AppUpdateManager]）。 */
+    val updateState: StateFlow<UpdateState> = appUpdate.state
+    val updatePrompt: StateFlow<Boolean> = appUpdate.prompt
 
     init {
         viewModelScope.launch { undoController.requests.collect { _undo.value = it } }
@@ -158,4 +166,15 @@ class AppShellViewModel @Inject constructor(
     fun consumeNotice() {
         _notice.value = null
     }
+
+    fun onStartUpdate(candidate: UpdateCandidate) = appUpdate.startUpdate(candidate)
+
+    fun onUpdateLater() = appUpdate.dismissPrompt()
+
+    fun onSkipUpdate(candidate: UpdateCandidate) = appUpdate.skip(candidate)
+
+    fun onCancelUpdateDownload() = appUpdate.cancelDownload()
+
+    fun onAllowUpdateInstall(activityContext: android.content.Context) =
+        appUpdate.openInstallPermissionSettings(activityContext)
 }

@@ -508,6 +508,7 @@ private fun NavGraphBuilder.nestedRoutes(navController: NavHostController) {
             onOpenDataSources = { navController.navigateOnce(AppDestination.AboutDataSources.route) },
             onOpenLicenses = { navController.navigateOnce(AppDestination.AboutLicenses.route) },
             onOpenDisclaimer = { navController.navigateOnce(AppDestination.AboutDisclaimer.route) },
+            updateSection = { com.acgcompass.feature.mine.AboutUpdateSection() },
         )
     }
     composable(AppDestination.AboutDataSources.route) {

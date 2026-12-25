@@ -62,6 +62,7 @@ import com.acgcompass.core.ui.transparentTopBarColors
 /**
  * 关于页。展示应用与版本信息，并提供数据来源、开源许可和免责声明的独立入口。
  */
+@Suppress("LongParameterList") // 都是可选的入口回调
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
@@ -70,6 +71,7 @@ fun AboutScreen(
     onOpenDataSources: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     onOpenDisclaimer: () -> Unit = {},
+    updateSection: @Composable () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -97,6 +99,7 @@ fun AboutScreen(
                 author = AppInfo.AUTHOR,
                 repoUrl = AppInfo.REPO_URL,
             )
+            updateSection()
             AboutFeaturesSection()
             SectionHeader("更多信息")
             RowGroup {
