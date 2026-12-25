@@ -74,12 +74,12 @@ if (releaseRequested && !hasReleaseSigning) {
 
 android {
     namespace = "com.acgcompass"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.kaguraaya.hoshimi"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 104
         versionName = "0.58.0"
 

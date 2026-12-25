@@ -99,12 +99,12 @@
 | 项目 | 要求 |
 | --- | --- |
 | 最低系统 | Android 8.0（API 26） |
-| 目标系统 | Android 14（API 34） |
+| 目标系统 | Android 15（API 35） |
 | 架构 | 通用（纯 Kotlin / Compose，无 NDK） |
 
 ## 从源码构建
 
-**前置要求**：JDK 17 或更高（构建脚本以 Java 17 为目标，JDK 21 也可以）、Android SDK（compileSdk 34、build-tools 34）。
+**前置要求**：JDK 17 或更高（构建脚本以 Java 17 为目标，JDK 21 也可以）、Android SDK（compileSdk 35、build-tools 34）。
 使用仓库内置的 Gradle Wrapper，不需要单独安装 Gradle。
 
 ```bash
