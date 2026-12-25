@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.acgcompass.core.ui.BlockObscuredTouches
 
 /**
  * 登录了却同步不了收藏时，问要不要经登录中转同步。点对话框外面等同于「暂不」：这次登录以来不再弹出，
@@ -34,6 +35,7 @@ fun RelaySyncOfferDialog(reason: String, onAnswer: (enable: Boolean) -> Unit) {
             }
         },
     ) {
+        BlockObscuredTouches()
         Text(reason, style = MaterialTheme.typography.bodyLarge)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DialogPoint(Icons.Outlined.Shield, "账号信息和收藏经登录中转服务交给 Bangumi 官方；中转服务不保存，但服务商可能保留你的访问日志")

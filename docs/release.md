@@ -27,6 +27,7 @@
 | 全面屏 | 已调用 `enableEdgeToEdge()`，页面自己处理系统栏内边距；Android 15 强制全面屏，行为和以前一致 |
 | 返回手势 | 已声明 `enableOnBackInvokedCallback`；预测性返回动画可在设置里开关 |
 | 导出组件 | 只有启动页 `exported=true` |
+| 防遮挡点击 | 登录页和同意转发登录凭据的开关在被其它应用的悬浮窗盖住时不接收点击（`filterTouchesWhenObscured`）；Android 12 起系统默认拦截，这里补上 8–11 |
 
 目标版本为 Android 15（API 35）。升级目标版本时重点回归：强制全面屏下各页面的顶部 / 底部内边距、输入法弹出时的布局、预测性返回动画。
 
