@@ -10,7 +10,7 @@ import com.acgcompass.domain.recommend.intent.TagRepresentativeness
  * - **深夜**：看完睡得着。情绪平稳（不致郁、不压抑、不吓人），随时能停（不是一集接一集停不下来的悬疑 / 上头剧情），
  *   轻松日常的往前排。
  *
- * 气质按标签的代表性判断（[TagRepresentativeness]：标注人数 + 名次）：主打这种气质（≥ [STRONG]）的直接排除，
+ * 气质按标签的代表性判断（[TagRepresentativeness]：标注人数占评分人数的比例 + 在本作标签里的份额）：主打这种气质（≥ [STRONG]）的直接排除，
  * 只沾一点（≥ [WEAK]）的往后排；用户这次主动选了的标签不算冲突。
  */
 object TonightModes {

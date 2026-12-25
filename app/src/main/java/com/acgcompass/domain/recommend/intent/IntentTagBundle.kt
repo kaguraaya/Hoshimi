@@ -8,7 +8,7 @@ enum class IntentCategory { TOPIC, SETTING, RELATION, EMOTION, TONE, STRUCTURE }
  *
  * @property requiredTags 直接等价的标签（命中即按原代表性计）。
  * @property synonymTags 近义标签（按 0.85 折算）。
- * @property weakTags 只是沾边的标签（按 0.45 折算，单靠它们拿不到满分）。
+ * @property weakTags 只是沾边的标签（按 0.15 折算：只有它们时远远够不上门槛）。
  * @property conflictTags 与该意图主气质冲突的标签——作品以它们为主时，不算这类作品。
  * @property representativeThreshold 代表性达到多少算「这部作品确实是这一类」。
  * @property missingPenalty 该意图缺失时的额外惩罚；仅 [isKey] 意图生效。
@@ -26,7 +26,7 @@ data class IntentTagBundle(
     val isKey: Boolean = false,
 ) {
     companion object {
-        const val DEFAULT_THRESHOLD: Double = 0.30
+        const val DEFAULT_THRESHOLD: Double = 0.65
         const val DEFAULT_MISSING_PENALTY: Double = 0.20
     }
 }

@@ -358,6 +358,7 @@ class RecommenderViewModel @Inject constructor(
             return TagRepresentativeness(
                 tags = feature?.tagCounts?.takeIf { it.isNotEmpty() } ?: w.tags.map { TagCount(it.name, 0) },
                 episodes = feature?.eps?.takeIf { it > 0 } ?: w.units.episodes ?: 0,
+                raters = feature?.bangumiVotes ?: 0,
             )
         }
         fun votesOf(w: Work): Int = subjectIdOf(w)?.let { featureById[it]?.bangumiVotes } ?: 0
@@ -389,7 +390,7 @@ class RecommenderViewModel @Inject constructor(
             tasteEngine.lightScores(featureById.filterKeys { it in ids })
         }.getOrDefault(emptyMap())
 
-        // 当晚意图匹配：按标签在作品里的代表性（标注人数 + 名次）判断「这部是不是今晚想看的那一类」，
+        // 当晚意图匹配：按标签在作品里的代表性（多少人这么标）判断「这部是不是今晚想看的那一类」，
         // 多个标签按 soft-AND 组合处理。有缓存特征时用带标注人数的标签，否则退回作品标签的顺序。
         val intentById: Map<String, IntentMatch> = if (tagSelected) {
             pool.mapNotNull { (w, _, _) ->
