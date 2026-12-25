@@ -71,7 +71,13 @@ internal fun databaseReady(shell: AppShellViewModel, modifier: Modifier): Boolea
 @Composable
 internal fun rememberMessenger(hostState: SnackbarHostState): (String) -> Unit {
     val scope = rememberCoroutineScope()
-    return remember(hostState) { { message -> scope.launch { hostState.showSnackbar(message) } } }
+    return remember(hostState) {
+        { message ->
+            // 同一句话正在显示时先收起再弹，连续点几次不会排队重复弹。
+            hostState.currentSnackbarData?.takeIf { it.visuals.message == message }?.dismiss()
+            scope.launch { hostState.showSnackbar(message) }
+        }
+    }
 }
 
 /** 根部的提示条宿主；Bangumi 登录失效等一次性提示到达时显示。 */
@@ -117,6 +123,7 @@ internal fun ShellOverlays(
     accountSwitch?.let { (from, to) ->
         AccountSwitchDialog(from = from, to = to, onChoose = shell::onResolveAccountSwitch)
     } ?: relayOffer?.let { reason -> RelaySyncOfferDialog(reason = reason, onAnswer = shell::onAnswerRelayOffer) }
+        ?: AppUpdateHost(shell)
     val health by shell.health.collectAsStateWithLifecycle()
     val beforeUpgrade by shell.autoBackupBeforeUpgrade.collectAsStateWithLifecycle()
     (health as? DatabaseHealth.DataMayBeMissing)?.let { state ->
@@ -143,5 +150,24 @@ internal fun SafeModeHost(shell: AppShellViewModel, state: DatabaseHealth.Failed
             onExit = { activity?.finishAndRemoveTask() },
         ),
         modifier = modifier,
+    )
+}
+
+/** 更新提示框：其它询问框都没在显示时才弹，免得两个框叠在一起。 */
+@Composable
+private fun AppUpdateHost(shell: AppShellViewModel) {
+    val prompt by shell.updatePrompt.collectAsStateWithLifecycle()
+    val state by shell.updateState.collectAsStateWithLifecycle()
+    if (!prompt) return
+    val allowInstall = rememberAllowInstallAction(shell::onAllowUpdateInstall)
+    AppUpdateDialog(
+        state = state,
+        actions = AppUpdateActions(
+            onUpdate = shell::onStartUpdate,
+            onLater = shell::onUpdateLater,
+            onSkip = shell::onSkipUpdate,
+            onCancelDownload = shell::onCancelUpdateDownload,
+            onAllowInstall = allowInstall,
+        ),
     )
 }

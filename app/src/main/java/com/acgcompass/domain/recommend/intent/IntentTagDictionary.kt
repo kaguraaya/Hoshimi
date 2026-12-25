@@ -22,12 +22,14 @@ object IntentTagDictionary {
 
     private val BUNDLES: List<IntentTagBundle> = listOf(
         IntentTagBundle(
-            id = "催泪", category = EMOTION,
+            id = "催泪",
+            category = EMOTION,
             requiredTags = setOf("催泪"),
             synonymTags = setOf("感动", "泪腺崩坏", "虐心", "哭", "虐"),
             weakTags = setOf("治愈", "亲情", "友情", "成长", "励志"),
-            conflictTags = LIGHT_COMEDY + setOf("冒险", "热血", "战斗"),
-            representativeThreshold = 0.35, missingPenalty = 0.35, isKey = true,
+            conflictTags = LIGHT_COMEDY + setOf("日常", "日常系", "空气系", "冒险", "热血", "战斗"),
+            missingPenalty = 0.35,
+            isKey = true,
         ),
         IntentTagBundle(
             id = "治愈",
@@ -73,7 +75,6 @@ object IntentTagDictionary {
             synonymTags = setOf("空气系", "生活", "日常系", "治愈日常"),
             weakTags = setOf("轻松", "萌", "社团"),
             conflictTags = HEAVY_ACTION + setOf("末世", "猎奇"),
-            representativeThreshold = 0.28,
             missingPenalty = 0.25,
         ),
         IntentTagBundle(
@@ -87,12 +88,14 @@ object IntentTagDictionary {
             isKey = true,
         ),
         IntentTagBundle(
-            id = "恋爱", category = RELATION,
+            id = "恋爱",
+            category = RELATION,
             requiredTags = setOf("恋爱"),
             synonymTags = setOf("爱情", "纯爱", "党争", "青春恋爱", "恋爱喜剧", "恋爱番"),
             weakTags = setOf("暧昧", "青梅竹马", "告白", "后宫"),
             conflictTags = setOf("硬核战斗"),
-            representativeThreshold = 0.32, missingPenalty = 0.35, isKey = true,
+            missingPenalty = 0.35,
+            isKey = true,
         ),
         IntentTagBundle(
             id = "党争",
@@ -273,7 +276,7 @@ object IntentTagDictionary {
             displayName = "校园恋爱日常喜剧",
             requiredGroups = mapOf("校园" to 0.65, "恋爱" to 0.55),
             optionalGroups = setOf("日常", "搞笑"),
-            optionalMinSat = 0.45,
+            optionalMinSat = 0.35,
             conflictTags = HEAVY_ACTION + DARK + setOf("异世界", "灵异"),
             bonus = 0.18,
             conflictPenalty = 0.15,

@@ -53,6 +53,12 @@ internal object SettingsKeys {
     val BACKLOG_GRID_MODE = booleanPreferencesKey("backlog_grid_mode")
     val SEARCH_HISTORY_ENABLED = booleanPreferencesKey("search_history_enabled")
 
+    /** 应用更新：打开应用时检查新版本、跳过的版本标签、上次检查的时间和结果。 */
+    val APP_UPDATE_AUTO_CHECK = booleanPreferencesKey("app_update_auto_check")
+    val APP_UPDATE_SKIPPED_TAG = stringPreferencesKey("app_update_skipped_tag")
+    val APP_UPDATE_LAST_CHECK_AT = longPreferencesKey("app_update_last_check_at")
+    val APP_UPDATE_LAST_RESULT = stringPreferencesKey("app_update_last_result")
+
     /** 推荐偏好（探索队列与今晚看什么），[com.acgcompass.domain.recommend.RecommendPreferences.encode] 的文本。 */
     val RECOMMEND_PREFERENCES = stringPreferencesKey("recommend_preferences")
     val LOCAL_POOL_EXPAND_OFFSET = intPreferencesKey("local_pool_expand_offset")

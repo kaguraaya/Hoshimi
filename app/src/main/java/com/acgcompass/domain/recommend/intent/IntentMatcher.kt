@@ -7,23 +7,24 @@ import kotlin.math.ln
 import kotlin.math.sqrt
 
 /**
- * 标签代表性：一个标签在这部作品里是「核心气质」还是「沾了一点」。
+ * 标签代表性：一个标签在这部作品里是「核心气质」还是「有几个人这么觉得」。
  *
- * `tagRel = (0.45·countStrength + 0.30·rankStrength)/0.75 × 来源置信`
- * - `countStrength = sqrt(count/maxCount)`：标注人数相对本作最热标签的份额；
- * - `rankStrength = 1 − rank/total`：在本作标签里排第几；
- * - 来源置信：有标注人数为 1，只有标签顺序时为 0.85。
+ * Bangumi 的标签由观众自己打，每个标签带标注人数。`tagRel = (可信度 + 份额) / 2`：
+ * - 可信度：标注人数占评分人数的比例，按对数从 [SHARE_FLOOR]（0）升到 [SHARE_FULL]（1）；
+ *   不到 [MIN_TAGGERS] 人标的算 0。和 AniList 的独立标注对照，比例低于 0.5% 的标签约四成对得上，
+ *   1% 以上约七成，20% 以上约八成半；同样的人数放在冷门和热门作品上意义不同，所以看比例不看绝对人数。
+ *   评分人数少的作品比例容易虚高，分母加 [RATERS_PRIOR] 收一收。
+ * - 份额：`sqrt(count/maxCount)`，相对本作最热标签的份额。用平方根而不用对数：《灵能百分百》的「校园」
+ *   只有 27 人标（最热标签 2394 人），对数比仍有 0.43，足以被当成「校园番」；平方根份额是 0.11。
  *
- * 与文档原式的两处差异，都来自 Bangumi 真实标签的检验：
- * 1. 人数强度用**份额的平方根**而不是对数比。对数压缩得太狠——《灵能百分百》的「校园」只有 27 人标
- *    （最热标签 2394 人），对数比仍有 0.43，足以被当成「校园番」；平方根份额是 0.11。
- * 2. 置信项只做乘性修正、不做加性底分：否则任何出现过的标签都有 0.25 的保底，
- *    「排在最后、没几个人标」的标签也能过阈值。
+ * 缺资料时逐级退回：不知道评分人数只看份额；连标注人数都没有（只有标签顺序）就看名次，再打个折。
  *
  * 长篇稀释：50 集以上的作品什么情绪都沾一点。情绪 / 基调 / 结构类意图在 ≥50 集时 ×0.65、
  * ≥100 集时 ×0.45，除非该标签本身排在前 10（那就确实是它的主气质）。
+ *
+ * @param raters 作品的评分人数；0 表示不知道。
  */
-class TagRepresentativeness(tags: List<TagCount>, private val episodes: Int = 0) {
+class TagRepresentativeness(tags: List<TagCount>, private val episodes: Int = 0, raters: Int = 0) {
 
     private data class Entry(val rank: Int, val strength: Double)
 
@@ -31,20 +32,18 @@ class TagRepresentativeness(tags: List<TagCount>, private val episodes: Int = 0)
 
     init {
         val cleaned = tags
-            .map { IntentTagDictionary.normalize(it.name) to it.count }
+            .map { IntentTagDictionary.normalize(it.name) to it.count.coerceAtLeast(0) }
             .filter { it.first.isNotEmpty() }
             .distinctBy { it.first }
         val maxCount = cleaned.maxOfOrNull { it.second } ?: 0
-        val hasCounts = maxCount > 0
-        val total = cleaned.size
         entries = cleaned.withIndex().associate { (index, pair) ->
             val (name, count) = pair
-            val rankStrength = (1.0 - index.toDouble() / total).coerceIn(0.0, 1.0)
-            // 没有标注人数（只有标签顺序）时，用名次同时充当人数强度，并降低来源置信。
-            val countStrength = if (hasCounts) sqrt(count.coerceAtLeast(0).toDouble() / maxCount) else rankStrength
-            val confidence = if (hasCounts) 1.0 else RANK_ONLY_CONFIDENCE
-            val base = (COUNT_WEIGHT * countStrength + RANK_WEIGHT * rankStrength) / (COUNT_WEIGHT + RANK_WEIGHT)
-            name to Entry(rank = index + 1, strength = (base * confidence).coerceIn(0.0, 1.0))
+            val strength = when {
+                maxCount <= 0 -> (1.0 - index.toDouble() / cleaned.size) * RANK_ONLY_CONFIDENCE
+                raters <= 0 -> sqrt(count.toDouble() / maxCount)
+                else -> (credibility(count, raters) + sqrt(count.toDouble() / maxCount)) / 2
+            }
+            name to Entry(rank = index + 1, strength = strength.coerceIn(0.0, 1.0))
         }
     }
 
@@ -68,8 +67,10 @@ class TagRepresentativeness(tags: List<TagCount>, private val episodes: Int = 0)
         tags.mapNotNull { t -> entries[t]?.let { t to it.strength } }.maxByOrNull { it.second }
 
     private companion object {
-        const val COUNT_WEIGHT = 0.45
-        const val RANK_WEIGHT = 0.30
+        const val SHARE_FLOOR = 0.002
+        const val SHARE_FULL = 0.2
+        const val RATERS_PRIOR = 50
+        const val MIN_TAGGERS = 3
         const val RANK_ONLY_CONFIDENCE = 0.85
         const val LONG_EPISODES = 50
         const val VERY_LONG_EPISODES = 100
@@ -77,6 +78,13 @@ class TagRepresentativeness(tags: List<TagCount>, private val episodes: Int = 0)
         const val VERY_LONG_FACTOR = 0.45
         const val DILUTION_EXEMPT_RANK = 10
         val DILUTED_CATEGORIES = setOf(IntentCategory.EMOTION, IntentCategory.TONE, IntentCategory.STRUCTURE)
+
+        /** 标注人数占评分人数的比例 → [0,1]。 */
+        fun credibility(count: Int, raters: Int): Double {
+            if (count < MIN_TAGGERS) return 0.0
+            val share = count.toDouble() / (raters + RATERS_PRIOR)
+            return (ln(share / SHARE_FLOOR) / ln(SHARE_FULL / SHARE_FLOOR)).coerceIn(0.0, 1.0)
+        }
     }
 }
 
@@ -194,7 +202,7 @@ object IntentMatcher {
         return bonus to matched
     }
 
-    /** 单意图原始匹配：直接等价标签 > 近义（×0.85）> 沾边（×0.45）。 */
+    /** 单意图原始匹配：直接等价标签 > 近义（×0.85）> 沾边（×0.15）。 */
     private fun rawMatch(b: IntentTagBundle, rep: TagRepresentativeness): Double = maxOf(
         b.requiredTags.maxOfOrNull { rep.of(it, b.category) } ?: 0.0,
         SYNONYM_FACTOR * (b.synonymTags.maxOfOrNull { rep.of(it, b.category) } ?: 0.0),
@@ -219,7 +227,7 @@ object IntentMatcher {
     private const val CAP_FEW_POOR = 60
 
     private const val SYNONYM_FACTOR = 0.85
-    private const val WEAK_FACTOR = 0.45
+    private const val WEAK_FACTOR = 0.15
     private const val ARITHMETIC_WEIGHT = 0.45
     private const val GEOMETRIC_WEIGHT = 0.45
     private const val HIT_RATIO_WEIGHT = 0.10

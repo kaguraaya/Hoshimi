@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var databaseHealthMonitor: com.acgcompass.data.local.migration.DatabaseHealthMonitor
 
+    @Inject
+    lateinit var appUpdateManager: com.acgcompass.data.update.AppUpdateManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         dropExternalExtras(intent)
         // 安装系统开屏（androidx core-splashscreen）——必须在 super.onCreate 之前。
@@ -45,6 +48,8 @@ class MainActivity : ComponentActivity() {
         }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // 进入应用时查一次新版本（只在正式包、开着「打开应用时检查新版本」时）；旋转屏幕等重建不重复查。
+        if (savedInstanceState == null) appUpdateManager.checkOnLaunch()
         setContent {
             val themeMode by settingsDataStore.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
@@ -86,6 +91,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appUpdateManager.onAppResumed()
     }
 
     override fun onNewIntent(intent: Intent) {
