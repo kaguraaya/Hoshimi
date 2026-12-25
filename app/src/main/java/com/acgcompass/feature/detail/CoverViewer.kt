@@ -14,8 +14,14 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -40,14 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.acgcompass.core.common.runCatchingCancellable
+import com.acgcompass.core.ui.FullScreenDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,10 +83,7 @@ internal fun CoverViewerDialog(media: ViewerMedia, onDismiss: () -> Unit, onMess
         offset = Offset.Zero
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    FullScreenDialog(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -150,17 +152,21 @@ private fun BoxScope.GalleryNavigation(currentIndex: Int, itemCount: Int, onPrev
     if (itemCount > 1 && currentIndex > 0) {
         IconButton(
             onClick = onPrevious,
-            modifier = Modifier.align(Alignment.CenterStart),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "上一张")
+            Icon(Icons.Default.ChevronLeft, contentDescription = "上一张", tint = Color.White)
         }
     }
     if (itemCount > 1 && currentIndex < itemCount - 1) {
         IconButton(
             onClick = onNext,
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "下一张")
+            Icon(Icons.Default.ChevronRight, contentDescription = "下一张", tint = Color.White)
         }
     }
 }
@@ -172,6 +178,7 @@ private fun BoxScope.SaveImageButton(saving: Boolean, onSave: () -> Unit) {
         onClick = onSave,
         modifier = Modifier
             .align(Alignment.BottomCenter)
+            .safeDrawingPadding()
             .padding(24.dp),
     ) {
         Text(if (saving) "保存中…" else "保存到相册")
