@@ -19,6 +19,7 @@ import com.acgcompass.core.designsystem.FlatDivider
 import com.acgcompass.core.designsystem.FlatTextField
 import com.acgcompass.core.designsystem.OptionList
 import com.acgcompass.core.designsystem.PrismCard
+import com.acgcompass.core.ui.BlockObscuredTouches
 
 // endregion
 
@@ -154,6 +155,8 @@ internal fun BangumiProxyWarning(state: BangumiApiUiState, onConsentChange: (Boo
             color = MaterialTheme.colorScheme.error,
         )
     }
+    // 同意转发登录凭据：被别的应用的悬浮窗盖住时不接收点击。
+    BlockObscuredTouches()
     ToggleRow(
         label = "同意把登录凭据发给这个地址",
         description = "打开后账号信息和收藏同步也经它转发。只在你信任这个服务、并且它会转发登录凭据时打开。",

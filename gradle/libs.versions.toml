@@ -1,6 +1,6 @@
 [versions]
 # Build / language
-agp = "8.5.2"
+agp = "8.7.3"
 kotlin = "2.0.20"
 ksp = "2.0.20-1.0.25"
 detekt = "1.23.8"

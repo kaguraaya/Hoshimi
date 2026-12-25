@@ -74,14 +74,14 @@ if (releaseRequested && !hasReleaseSigning) {
 
 android {
     namespace = "com.acgcompass"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.kaguraaya.hoshimi"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 104
-        versionName = "0.58.0"
+        targetSdk = 35
+        versionCode = 105
+        versionName = "0.59.0"
 
         // 可选：用不同的包名 / 版本后缀出包（例如手头没有正式签名、想与已安装的正式版并存时）：
         //   ./gradlew assembleRelease -Phoshimi.applicationIdSuffix=.preview -Phoshimi.versionNameSuffix=-preview

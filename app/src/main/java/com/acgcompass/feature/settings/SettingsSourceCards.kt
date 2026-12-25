@@ -41,6 +41,7 @@ import com.acgcompass.core.designsystem.FlatSwitch
 import com.acgcompass.core.designsystem.FlatTextField
 import com.acgcompass.core.designsystem.OptionList
 import com.acgcompass.core.designsystem.PrismCard
+import com.acgcompass.core.ui.BlockObscuredTouches
 import com.acgcompass.data.credential.SourceId
 import com.acgcompass.data.datastore.SettingsState
 
@@ -60,6 +61,8 @@ internal fun BangumiOAuthLoginCard(relay: BangumiRelayToggles, onLogin: () -> Un
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // 登录方式和是否经中转转发都关系到登录凭据：被别的应用的悬浮窗盖住时不接收点击。
+            BlockObscuredTouches()
             Text(text = "用 Bangumi 登录（OAuth）", style = MaterialTheme.typography.titleMedium)
             Text(
                 text = when {

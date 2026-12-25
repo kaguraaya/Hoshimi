@@ -4,8 +4,8 @@
 
 | 项 | 值 |
 | --- | --- |
-| `compileSdk` / `targetSdk` / `minSdk` | 34 / 34 / 26（Android 8.0 起） |
-| 工具链 | AGP 8.5、Kotlin 2.0、JDK 17 字节码（构建用 JDK 21） |
+| `compileSdk` / `targetSdk` / `minSdk` | 35 / 35 / 26（Android 8.0 起） |
+| 工具链 | AGP 8.7、Kotlin 2.0、JDK 17 字节码（构建用 JDK 21） |
 | 正式包 | `./gradlew :app:assembleRelease`；加 `-Phoshimi.minify=true` 开启 R8 与资源压缩（体积约为原来的五分之一） |
 | 签名 | 读仓库根目录被 Git 忽略的 `keystore.properties`；没有时正式包构建直接失败，不会生成未签名或用调试证书签名的包 |
 | Bangumi 登录 | `bangumi.clientId` 与 `bangumi.oauthProxyBaseUrl` 来自 `local.properties`、Gradle 属性或同名环境变量；配置了令牌代理时，包里不写入 client secret |
@@ -18,18 +18,18 @@
 3. `apksigner verify --print-certs` 确认证书与以往版本一致（否则无法覆盖安装）；确认 `BuildConfig` 里的 client secret 为空。
 4. 数据库版本变化时，确认有迁移和升级前自动备份（见 [data-sources.md](data-sources.md) §4b）。
 
-## 3. Android 版本兼容（2026-11 核对）
+## 3. Android 版本兼容（2026-12 核对）
 
 | 方面 | 现状 |
 | --- | --- |
 | 权限 | 只有联网和网络状态，不申请通知、存储、定位等运行时权限；导出、导入走系统文件选择器 |
 | 后台任务 | 全部用 WorkManager，没有前台服务，不受 Android 14 前台服务类型限制 |
-| 全面屏 | 已调用 `enableEdgeToEdge()`，页面自己处理系统栏内边距 |
+| 全面屏 | 已调用 `enableEdgeToEdge()`，页面自己处理系统栏内边距；Android 15 强制全面屏，行为和以前一致 |
 | 返回手势 | 已声明 `enableOnBackInvokedCallback`；预测性返回动画可在设置里开关 |
 | 导出组件 | 只有启动页 `exported=true` |
+| 防遮挡点击 | 登录页和同意转发登录凭据的开关在被其它应用的悬浮窗盖住时不接收点击（`filterTouchesWhenObscured`）；Android 12 起系统默认拦截，这里补上 8–11 |
 
-Google Play 自 2025 年 8 月起要求新应用和更新以 Android 15（API 35）为目标版本。本应用目前通过 GitHub Releases 分发，不受此限制；
-以后要升到 `targetSdk 35` 时需要重点回归：强制全面屏下各页面的顶部 / 底部内边距、输入法弹出时的布局、预测性返回动画。
+目标版本为 Android 15（API 35）。升级目标版本时重点回归：强制全面屏下各页面的顶部 / 底部内边距、输入法弹出时的布局、预测性返回动画。
 
 ## 4. 自动发布（GitHub Actions）
 

@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.acgcompass.core.common.runCatchingCancellable
 import com.acgcompass.core.network.NetworkOutcome
 import com.acgcompass.core.ui.AcgTopBarHeight
+import com.acgcompass.core.ui.BlockObscuredTouches
 import com.acgcompass.core.ui.topBarScrim
 import com.acgcompass.core.ui.transparentTopBarColors
 
@@ -105,6 +106,8 @@ private fun BangumiOAuthScreen(
     onRetry: () -> Unit,
     page: OAuthPageCallbacks,
 ) {
+    // 登录页上输账号密码、点「允许」：被别的应用的悬浮窗盖住时不接收点击。
+    BlockObscuredTouches()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -209,6 +212,7 @@ private fun OAuthWebView(
                 factory = { context ->
                     WebView(context).apply {
                         webView = this
+                        filterTouchesWhenObscured = true
                         configureForLogin()
                         webViewClient = client
                         client.open(this)
